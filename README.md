@@ -15,7 +15,7 @@ enableServerPlugins: true
 Termux 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128dc031924bbfc2bc7.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/3d8f689bd5fe9bee568467682364e8e1bf5d7dbd.tar.gz
 ```
 
 ### Oracle Cloud · Ubuntu
@@ -23,7 +23,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128
 실리태번을 운영하는 계정으로 SSH에 접속한 직후 실행하세요. Docker 사용 시 서버가 설치된 컨테이너의 셸에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128dc031924bbfc2bc7.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/3d8f689bd5fe9bee568467682364e8e1bf5d7dbd.tar.gz
 ```
 
 ### Windows
@@ -31,7 +31,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128
 PowerShell에서 실행하세요.
 
 ```powershell
-npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128dc031924bbfc2bc7.tar.gz
+npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/3d8f689bd5fe9bee568467682364e8e1bf5d7dbd.tar.gz
 ```
 
 ### macOS
@@ -39,7 +39,7 @@ npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d
 터미널 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128dc031924bbfc2bc7.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/3d8f689bd5fe9bee568467682364e8e1bf5d7dbd.tar.gz
 ```
 
 ### 설치기가 바꾸는 파일
