@@ -47,6 +47,12 @@ if(fs.existsSync(worldFile)){
    `if (!globalThis.weaveKitWorldFileWarning?.(file, '${title}')) ${line}`);
   next=next.slice(0,start)+updated+next.slice(end);
  }
+ const lookup="await getEntriesFromFile(file, { args, unnamed: { uid }, callbackName: 'getTimedEffectCallback' })";
+ const provider="globalThis.weaveKitTimedEntries?.(file) ?? ";
+ if(!next.includes(provider+lookup)){
+  if(next.split(lookup).length!==2)throw Error('월드 인포 지속 효과 조회 코드를 확인해 주세요. 현재 버전은 연동할 수 없습니다.');
+  next=next.replace(lookup,provider+lookup);
+ }
  if(next!==original){
   const temp=worldFile+'.weave-kit.tmp';fs.writeFileSync(temp,next,{flag:'wx'});fs.renameSync(temp,worldFile);
  }

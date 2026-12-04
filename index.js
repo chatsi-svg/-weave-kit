@@ -133,6 +133,13 @@ function slotEntries() {
    content:group.text,order:100,disable:false}];
  });
 }
+globalThis.weaveKitTimedEntries=file=>{
+ if(typeof file!=='string'||!file.startsWith('weave-kit/'))return;
+ const slot=active();if(!slot)return;
+ const base='weave-kit/'+slot.id;
+ if(file!==base&&file!==base+'/archive')return;
+ return slotEntries().filter(entry=>file===base||entry.constant||!entry.key.length);
+};
 // Older Archive adapters accept only keyless search records.
 globalThis.weaveKitArchiveSource=(version=1)=>{
  const entries=slotEntries().filter(entry=>entry.constant?version>=2:!entry.key.length);
