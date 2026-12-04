@@ -4,25 +4,27 @@ SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯�
 
 ## 설치
 
-**확장 메뉴에서 설치**를 누르고 다음 주소를 입력하세요.
+### 전체 사용자용 설치
 
-```text
-https://github.com/chatsi-svg/-weave-kit.git
-```
+1. SillyTavern 관리자 계정에서 **확장 → 확장 설치**를 열고, 저장소 주소를 입력한 뒤 **전체 사용자용**으로 설치하세요.
 
-그다음 **SillyTavern 설치 폴더**에서 서버 연동 설치기를 한 번 실행하세요. 기본 계정의 개인 설치 기준 명령입니다. 이 명령은 Windows PowerShell, macOS, Linux, Termux에서 동일합니다.
+   ```text
+   https://github.com/chatsi-svg/-weave-kit.git
+   ```
 
-```sh
-node ./data/default-user/extensions/-weave-kit/install.mjs .
-```
+2. **SillyTavern 설치 폴더**에서 다음 명령을 한 번 실행하세요. Windows PowerShell, macOS, Linux(Oracle Cloud 포함), Android Termux에서 같은 명령을 사용합니다.
 
-다른 계정이나 사용자 데이터 위치를 사용한다면 설치 화면에 나온 실제 확장 폴더의 install.mjs를 지정하세요. 전체 사용자용으로 설치했다면 다음 명령을 사용하세요.
+   ```sh
+   node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
+   ```
 
-```sh
-node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
-```
+3. 서버의 `config.yaml`에서 `enableServerPlugins: true`를 확인한 뒤 **서버를 재시작**하고 브라우저를 새로고침하세요. 각 사용자는 확장 설정에서 **위브키트 사용하기**를 켜면 됩니다. 캐시트와 슬롯은 로그인한 사용자별로 저장됩니다.
 
-config.yaml에서 enableServerPlugins: true를 확인한 뒤 서버를 재시작하세요. 아래는 확장 메뉴를 이용하지 않을 때의 플랫폼별 전체 설치 방법입니다.
+이미 **개인용**으로 설치했다면 2단계에서 설치 화면에 표시된 개인 확장 폴더의 `install.mjs`를 지정하세요. 마지막 인수인 점(`.`)은 현재 SillyTavern 설치 폴더를 뜻합니다.
+
+### 터미널에서 처음부터 설치하는 경우
+
+아래는 확장 메뉴 대신 터미널에서 UI 확장과 서버 플러그인을 함께 설치하는 방법입니다. 위 단계를 완료했다면 여기까지 설치가 끝났습니다.
 
 ### Android · Termux
 
