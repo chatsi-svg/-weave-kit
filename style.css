@@ -87,3 +87,11 @@
 #wk [data-act=enable][aria-checked=true] .wk-switch-track{background:var(--ink);border-color:var(--ink)}
 #wk [data-act=enable][aria-checked=true] .wk-switch-track::after{transform:translateX(9px);background:var(--bg)}
 #wk [data-act=enable][aria-checked=true]{border-color:var(--ink)}
+#extensionsMenu > #weave-kit-launcher {
+    order: 2147483647;
+    align-self: stretch;
+    box-sizing: border-box;
+    width: 100%;
+    grid-column: 1 / -1;
+    flex-shrink: 0;
+}

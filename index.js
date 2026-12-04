@@ -86,5 +86,13 @@ async function open(){
  let closing;function dispose(){if(!closing)closing=ui.flush().catch(err=>toastr.error(err.message)).finally(()=>{ui.dispose();shell.remove();if(closeEditor===dispose)closeEditor=null;if(flushEditor===ui.flush)flushEditor=async()=>{}});return closing}
  closeEditor=dispose;shell.addEventListener('close',dispose,{once:true});shell.showModal();
 }
-jQuery(()=>{const button=jQuery('<div class="list-group-item flex-container flexGap5 interactable" role="button" tabindex="0"><i class="fa-solid fa-basket-shopping"></i><span>Weave Kit</span></div>');
- button.on('click',()=>open().catch(e=>toastr.error(e.message)));button.on('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();button.trigger('click')}});jQuery('#extensionsMenu').append(button)});
+jQuery(()=>{const menu=document.getElementById('extensionsMenu');
+ if(!menu||document.getElementById('weave-kit-launcher'))return;
+ const button=jQuery('<div id="weave-kit-launcher" class="list-group-item flex-container flexGap5 interactable" role="button" tabindex="0"><i class="fa-solid fa-basket-shopping"></i><span>Weave Kit</span></div>');
+ button.on('click',()=>open().catch(e=>toastr.error(e.message)));button.on('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();button.trigger('click')}});const launcher=button[0];
+ menu.append(launcher);
+ // Late-loading extensions also append their commands to this menu.
+ new MutationObserver(()=>{
+  if(launcher.parentElement===menu && menu.lastElementChild!==launcher)menu.append(launcher);
+ }).observe(menu,{childList:true});
+});
