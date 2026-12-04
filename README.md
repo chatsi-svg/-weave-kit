@@ -2,61 +2,11 @@
 
 SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯별로 관리합니다. 설정에서 **위브키트 사용하기**를 켜고 채팅 입력창의 **마법봉 → Weave Kit**에서 엽니다. 처음 열린 채팅은 슬롯 미연결 상태입니다.
 
-## 설치
-
-### 전체 사용자용 설치
-
-1. SillyTavern 관리자 계정에서 **확장 → 확장 설치**를 열고, 저장소 주소를 입력한 뒤 **전체 사용자용**으로 설치하세요.
-
-   ```text
-   https://github.com/chatsi-svg/-weave-kit.git
-   ```
-
-2. **SillyTavern 설치 폴더**에서 다음 명령을 한 번 실행하세요. Windows PowerShell, macOS, Linux(Oracle Cloud 포함), Android Termux에서 같은 명령을 사용합니다.
-
-   ```sh
-   node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
-   ```
-
-3. 서버의 `config.yaml`에서 `enableServerPlugins: true`를 확인한 뒤 **서버를 재시작**하고 브라우저를 새로고침하세요. 각 사용자는 확장 설정에서 **위브키트 사용하기**를 켜면 됩니다. 캐시트와 슬롯은 로그인한 사용자별로 저장됩니다.
-
-이미 **개인용**으로 설치했다면 2단계에서 설치 화면에 표시된 개인 확장 폴더의 `install.mjs`를 지정하세요. 마지막 인수인 점(`.`)은 현재 SillyTavern 설치 폴더를 뜻합니다.
-
-### 터미널에서 처음부터 설치하는 경우
-
-아래는 확장 메뉴 대신 터미널에서 UI 확장과 서버 플러그인을 함께 설치하는 방법입니다. 위 단계를 완료했다면 여기까지 설치가 끝났습니다.
-
-### Android · Termux
+## 플러그인 설치
 
 ```sh
-git clone https://github.com/chatsi-svg/-weave-kit.git ../Weave-Kit
-node ../Weave-Kit/install.mjs .
+node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
 ```
-
-### Oracle Cloud · Linux
-
-서버에 SSH로 접속해 SillyTavern을 실행하는 계정으로 설치합니다. 컨테이너 배포라면 변경한 설치 파일과 사용자 데이터가 재배포 후에도 유지되는 환경에서 실행하세요.
-
-```sh
-git clone https://github.com/chatsi-svg/-weave-kit.git ../Weave-Kit
-node ../Weave-Kit/install.mjs .
-```
-
-### Windows · PowerShell
-
-```powershell
-git clone https://github.com/chatsi-svg/-weave-kit.git ..\Weave-Kit
-node ..\Weave-Kit\install.mjs .
-```
-
-### macOS · 터미널
-
-```sh
-git clone https://github.com/chatsi-svg/-weave-kit.git ../Weave-Kit
-node ../Weave-Kit/install.mjs .
-```
-
-네 환경 모두 `config.yaml`에서 `enableServerPlugins: true`를 확인하고 평소 방식으로 서버를 재시작합니다. Windows 기반 1.19.0 설치본에서 브라우저와 서버 연동을 검증했습니다. 다른 운영체제에서는 동일한 Node 설치기를 사용하며 기기별 실측은 진행하지 않았습니다.
 
 ### 설치기가 바꾸는 파일
 
