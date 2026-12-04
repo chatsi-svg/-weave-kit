@@ -88,7 +88,7 @@ async function open(){
 }
 jQuery(()=>{const menu=document.getElementById('extensionsMenu');
  if(!menu||document.getElementById('weave-kit-launcher'))return;
- const button=jQuery('<div id="weave-kit-launcher" class="list-group-item flex-container flexGap5 interactable" role="button" tabindex="0"><i class="fa-solid fa-basket-shopping"></i><span>Weave Kit</span></div>');
+ const button=jQuery('<div id="weave-kit-launcher" class="list-group-item flex-container flexGap5 interactable" role="button" tabindex="0"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i><span>캐시트열기</span></div>');
  button.on('click',()=>open().catch(e=>toastr.error(e.message)));button.on('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();button.trigger('click')}});const launcher=button[0];
  menu.append(launcher);
  // Late-loading extensions also append their commands to this menu.

@@ -95,3 +95,17 @@
     grid-column: 1 / -1;
     flex-shrink: 0;
 }
+
+#extensionsMenu > #weave-kit-launcher {
+    align-items: center;
+}
+
+#weave-kit-launcher > .fa-basket-shopping {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 1.5em;
+    min-height: 1.5em;
+    line-height: 1;
+    overflow: visible;
+}
