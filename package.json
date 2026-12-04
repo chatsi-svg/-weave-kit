@@ -1,8 +1,8 @@
 {
   "name": "weave-kit-installer",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "bin": { "weave-kit-install": "./locate.mjs" },
-  "files": ["locate.mjs", "install.mjs", "plugins", "manifest.json"]
+  "files": ["locate.mjs", "install.mjs", "archive-compat.mjs", "plugins", "manifest.json"]
 }

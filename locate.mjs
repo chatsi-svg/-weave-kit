@@ -57,5 +57,5 @@ if(roots.length>1){
 }
 console.log('설치 위치:',root);
 const installer=fileURLToPath(new URL('./install.mjs',import.meta.url));
-const result=spawnSync(process.execPath,[installer,root,'--plugin-only'],{stdio:'inherit'});
+const result=spawnSync(process.execPath,[installer,root,'--plugin-only',...process.argv.slice(2).filter(a=>a==='--remove-archive')],{stdio:'inherit'});
 process.exitCode=result.status??1;

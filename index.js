@@ -40,10 +40,30 @@ function save(state){const snapshot=structuredClone(state);const previous=pendin
 function active(matches){const here=current();if(!here||!enabled())return;const rec=records.get(here.avatar),id=rec?.bindings[here.chat];if(!id||!(matches??matchingOutlets()).size)return;return rec.slots.find(s=>s.id===id)}
 globalThis.weaveKitCardFields=(card)=>{if(current()?.card!==card)return;const s=active();return s&&Object.fromEntries(fields.map((k,i)=>[k,s.fields[i]]))};
 const {eventSource:events,eventTypes:e}=ctx();
-events.on(e.WORLDINFO_ENTRIES_LOADED,({characterLore})=>{const matches=matchingOutlets(),s=active(matches);if(!s)return;
- s.groups.forEach((g,i)=>{if(!matches.has(outlets[i])||!g.enabled||!g.text.trim())return;const world='weave-kit/'+s.id;
- if(characterLore.some(x=>x.world===world&&x.uid===i))return;
- characterLore.push({...structuredClone(newWorldInfoEntryTemplate),world,uid:i,position:world_info_position.outlet,outletName:outlets[i],constant:g.mode===0,key:g.keys.split(',').map(k=>k.trim()).filter(Boolean),content:g.text,order:100,disable:false})})});
+function slotEntries() {
+ const matches=matchingOutlets(),slot=active(matches);
+ if(!slot)return [];
+ return slot.groups.flatMap((group,i)=>{
+  const outletName=outlets[i];
+  if(!matches.has(outletName)||!group.enabled||!group.text.trim())return [];
+  return [{...structuredClone(newWorldInfoEntryTemplate),world:'weave-kit/'+slot.id,uid:i,
+   comment:['성격','킨크','NPC'][i],position:world_info_position.outlet,outletName,
+   constant:group.mode===0,key:group.keys.split(',').map(k=>k.trim()).filter(Boolean),
+   content:group.text,order:100,disable:false}];
+ });
+}
+// Archive Lore searches only the keyless green entries in this separate, read-only book.
+globalThis.weaveKitArchiveSource=()=>{
+ const entries=slotEntries().filter(entry=>!entry.constant&&!entry.key.length);
+ if(!entries.length)return null;
+ const name=entries[0].world+'/archive';
+ return {name,data:{entries:Object.fromEntries(entries.map(entry=>[entry.uid,{...entry,world:name}]))}};
+};
+events.on(e.WORLDINFO_ENTRIES_LOADED,({characterLore})=>{
+ for(const entry of slotEntries()){
+  if(!characterLore.some(x=>x.world===entry.world&&x.uid===entry.uid))characterLore.push(entry);
+ }
+});
 let flushEditor=async()=>{};
 events.on(e.GENERATION_AFTER_COMMANDS,async(type)=>{generationType=type||'normal';const h=current();if(h&&enabled()&&!records.has(h.avatar)&&matchingOutlets().size)await load(h.avatar)});
 document.addEventListener('visibilitychange',()=>{const h=current();if(document.visibilityState==='visible'&&h&&enabled()&&!closeEditor)load(h.avatar).catch(err=>console.warn('[Weave Kit]',err.message))});

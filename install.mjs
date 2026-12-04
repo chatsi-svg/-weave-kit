@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {configureArchive} from './archive-compat.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 const src=path.dirname(fileURLToPath(import.meta.url));
@@ -10,6 +11,8 @@ function findServer(start){
 }
 const root=process.argv[2]?path.resolve(process.argv[2]):findServer(src)||findServer(process.cwd());
 if(!root)throw Error('SillyTavern 설치 경로를 마지막 인수로 지정하세요.');
+configureArchive(root,process.argv.includes('--remove-archive'));
+if(process.argv.includes('--remove-archive'))process.exit(0);
 const file=path.join(root,'public/script.js');
 let script=fs.readFileSync(file,'utf8');
 const start=script.indexOf('export function getCharacterCardFieldsLazy('),end=script.indexOf('return createLazyFields(resolvers);',start);
