@@ -4,30 +4,21 @@ SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯�
 
 ## 플러그인 설치
 
-모든 명령은 **SillyTavern 설치 폴더**(config.yaml과 server.js가 있는 폴더)에서 실행하세요. Windows는 해당 폴더에서 PowerShell을 열고, Android는 Termux 앱, Oracle Cloud는 서버에 SSH로 접속한 터미널, macOS는 터미널에서 해당 폴더로 이동하세요.
+확장을 **전체 사용자용**으로 설치한 뒤 아래 명령 한 줄을 실행하세요.
+
+**Oracle SSH · Termux · macOS 터미널** (`~/SillyTavern`에 설치한 경우)
 
 ```sh
-node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
+node ~/SillyTavern/public/scripts/extensions/third-party/-weave-kit/install.mjs
 ```
 
-**Oracle Ubuntu에서 SSH 접속 직후** 프롬프트가 `~$`라면 현재 위치는 홈 폴더입니다. SillyTavern을 홈 아래 기본 이름으로 설치했다면 아래 두 줄을 함께 실행하세요.
+**Windows PowerShell** (SillyTavern 폴더에서 열기)
 
-```bash
-cd ~/SillyTavern &&
-node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
+```powershell
+node ./public/scripts/extensions/third-party/-weave-kit/install.mjs
 ```
 
-설치 위치가 다르면 다음 명령으로 홈 아래의 SillyTavern 시작 파일을 찾으세요. 출력된 `start.sh`의 상위 폴더가 위 `cd`에 넣을 경로입니다.
-
-```bash
-find "$HOME" -type f -name start.sh -execdir test -f public/script.js \; -print 2>/dev/null
-```
-
-**Termux · Oracle Cloud Linux · macOS**에서 터미널로 직접 실행 중인 서버를 `Ctrl+C`로 멈춘 뒤 아래 한 줄로 설치하고 재실행하세요.
-
-```sh
-node ./public/scripts/extensions/third-party/-weave-kit/install.mjs . && bash ./start.sh
-```
+다른 위치에 설치했다면 명령의 SillyTavern 경로만 바꾸세요. 이 명령은 설치만 수행합니다. 플러그인은 `config.yaml`에서 `enableServerPlugins: true`인 상태로 다음에 서버를 시작할 때 로드됩니다.
 
 ### 설치기가 바꾸는 파일
 

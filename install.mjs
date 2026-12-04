@@ -1,7 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-const src=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(process.argv[2]||'.');
+const src=path.dirname(fileURLToPath(import.meta.url));
+function findServer(start){
+ for(let dir=start;;dir=path.dirname(dir)){
+  if(fs.existsSync(path.join(dir,'public/script.js'))&&fs.existsSync(path.join(dir,'server.js')))return dir;
+  if(dir===path.dirname(dir))return null;
+ }
+}
+const root=process.argv[2]?path.resolve(process.argv[2]):findServer(src)||findServer(process.cwd());
+if(!root)throw Error('SillyTavern 설치 경로를 마지막 인수로 지정하세요.');
 const file=path.join(root,'public/script.js');
 let script=fs.readFileSync(file,'utf8');
 const start=script.indexOf('export function getCharacterCardFieldsLazy('),end=script.indexOf('return createLazyFields(resolvers);',start);
