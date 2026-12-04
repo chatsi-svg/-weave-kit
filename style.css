@@ -3,7 +3,7 @@
 #weave-preview{padding:12px}#wk{color-scheme:dark;--bg:var(--SmartThemeBlurTintColor,#252525);--line:var(--SmartThemeBorderColor,#484848);--ink:var(--SmartThemeBodyColor,#e6e4df);background:var(--bg);color:var(--ink);font:14px/1.5 var(--mainFontFamily,system-ui),sans-serif;border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 4px 16px #0003}#wk *{box-sizing:border-box}#wk h2,#wk h3{margin:0;color:inherit}#wk h2{font-size:22px;letter-spacing:-.6px}#wk h3{font-size:16px}#wk small{display:block;color:#b4b1ab;font-size:12px}#wk header,#wk footer,#wk .toolbar,#wk .row,#wk #tools,#wk nav{display:flex;align-items:center;gap:7px}#wk header,#wk .toolbar,#wk footer{padding:12px 16px}#wk header{border-bottom:1px solid var(--line);gap:12px}#wk .brand{font-size:29px}#wk .end{margin-left:auto}#wk .toolbar{gap:16px;flex-wrap:wrap;background:#ffffff06;border-bottom:1px solid var(--line)}#wk .toolbar strong{display:block;font-weight:550}#wk .toolbar label{min-width:120px}#wk button,#wk select,#wk textarea,#wk input:not([type=checkbox]){background:#191919;color:var(--ink);border:1px solid var(--line);border-radius:5px;font:inherit;padding:5px 8px}#wk button{cursor:pointer;background:#303030}#wk button:hover,#wk button[aria-pressed=true]{background:#494949}#wk #tools button{display:inline-grid;place-items:center;min-width:32px;height:32px}#wk #tools{gap:3px;flex-wrap:wrap}#wk main{display:grid;grid-template-columns:1fr 1fr}#wk section{padding:16px;min-width:0}#wk .cardpane{border-right:1px solid var(--line)}#wk section h3{margin:2px 0 12px}#wk select,#wk textarea,#wk .details input:not([type=checkbox]){width:100%}#wk textarea{display:block;resize:vertical;line-height:1.7;padding:11px;margin:8px 0;min-height:100px}#wk #sheet{height:205px}#wk .group{border:1px solid var(--line);border-radius:6px;margin-bottom:8px;overflow:hidden}#wk .group .row{background:#ffffff06;gap:3px;flex-wrap:wrap;padding:5px}#wk .group .fold{border:0;background:transparent}#wk .fold{margin-right:auto}#wk .mode{font-size:12px;padding:3px 5px}#wk .details{padding:0 8px 6px}#wk .details textarea{height:107px}#wk input[type=checkbox]{accent-color:#b4b1aa}#wk footer{border-top:1px solid var(--line);color:#bdbbb6;font-size:12px}#wk nav{display:none}#wk dialog{width:min(92%,610px);background:var(--bg);color:inherit;border:1px solid var(--line);border-radius:8px;padding:18px}#wk dialog::backdrop{background:#0008}#wk dialog #detail{margin:12px 0}#wk dialog label{display:block;margin:8px 0}#wk dialog textarea{height:220px}#wk dialog .row{justify-content:flex-end}#wk [hidden]{display:none}
 @media(max-width:620px){#weave-preview{padding:4px}#wk main{display:block}#wk nav{display:flex;padding:10px 14px 0}#wk .cardpane{border:0}#wk:not([data-tab=notes]) .notespane,#wk[data-tab=notes] .cardpane{display:none}#wk .toolbar{gap:8px}#wk section{padding:12px}#wk #tools button{min-width:34px}#wk #sheet{height:180px}}
 @font-face{font-family:WKMyungjo;src:local("조선일보명조"),local("Chosunilbo_myungjo"),url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_one@1.0/Chosunilbo_myungjo.woff") format("woff");font-display:swap}
-#wk,#reopen{font-family:"Crimson Text",WKMyungjo,Batang,serif}
+#wk,#reopen,#wk-slot-notice{font-family:"Crimson Text",WKMyungjo,Batang,serif}
 #wk{--bg:var(--SmartThemeBlurTintColor,rgb(23,23,23));--ink:var(--SmartThemeBodyColor,rgb(220,220,210));--soft:var(--SmartThemeEmColor,#aaa);--well:color-mix(in srgb,var(--bg) 88%,black);--control:color-mix(in srgb,var(--bg) 92%,var(--ink));border-radius:20px;color-scheme:inherit}
 #wk small,#wk footer{color:var(--soft)}
 #wk button,#wk select,#wk textarea,#wk input:not([type=checkbox]){border-radius:11px;background:var(--well)}
@@ -109,3 +109,18 @@
     line-height: 1;
     overflow: visible;
 }
+
+#wk [data-act=confirm-toast]{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;font:inherit}
+#wk .wk-toast-dot{width:.55em;height:.55em;border:1px solid currentColor;border-radius:50%}
+#wk [data-act=confirm-toast][aria-checked=true]{border-color:var(--ink)}
+#wk [data-act=confirm-toast][aria-checked=true] .wk-toast-dot{background:currentColor}
+#form_sheld:has(> #wk-slot-notice){position:relative}
+#wk-slot-notice{
+ position:absolute;inset-inline-start:50%;bottom:calc(100% + .45rem);transform:translateX(-50%);
+ width:max-content;max-width:calc(100% - 1rem);box-sizing:border-box;padding:.4em .85em;
+ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;
+ background:var(--SmartThemeBlurTintColor);color:var(--SmartThemeBodyColor);
+ backdrop-filter:blur(var(--SmartThemeBlurStrength));border:1px solid var(--SmartThemeBorderColor);
+ border-radius:.85em;font-size:calc(var(--mainFontSize) * .88);line-height:1.45;
+}
+@media(max-width:620px){#wk header{flex-wrap:wrap}#wk [data-act=confirm-toast]{font-size:.85em}}

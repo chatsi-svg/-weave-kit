@@ -38,8 +38,39 @@ function save(state){const snapshot=structuredClone(state);const previous=pendin
  const task=previous.then(async()=>{const result=await request('save',{...snapshot,revision:state.revision});state.revision=result.revision});
  pending.set(state.avatar,task);task.finally(()=>{if(pending.get(state.avatar)===task)pending.delete(state.avatar)}).catch(()=>{});return task}
 function active(matches){const here=current();if(!here||!enabled())return;const rec=records.get(here.avatar),id=rec?.bindings[here.chat];if(!id||!(matches??matchingOutlets()).size)return;return rec.slots.find(s=>s.id===id)}
-globalThis.weaveKitCardFields=(card)=>{if(current()?.card!==card)return;const s=active();return s&&Object.fromEntries(fields.map((k,i)=>[k,s.fields[i]]))};
+function noticesEnabled(){return ctx().extensionSettings.weaveKit?.confirmToast===true}
+let noticeAttempt=null,lastNotice=null,noticeTimer;
+function clearNotice(){
+ noticeAttempt=null;lastNotice=null;
+ clearTimeout(noticeTimer);document.getElementById('wk-slot-notice')?.remove();
+}
+function setOption(key,value){
+ const c=ctx();c.extensionSettings.weaveKit={...c.extensionSettings.weaveKit,[key]:value};
+ clearNotice();c.saveSettingsDebounced();
+}
+globalThis.weaveKitCardFields=(card)=>{
+ const h=current();if(h?.card!==card)return;
+ const slot=active();if(!slot)return;
+ if(noticeAttempt&&noticeAttempt.chat===h.chat&&noticeAttempt.avatar===h.avatar)noticeAttempt.slot=slot;
+ return Object.fromEntries(fields.map((key,i)=>[key,slot.fields[i]]));
+};
 const {eventSource:events,eventTypes:e}=ctx();
+events.on(e.GENERATE_AFTER_DATA,(_data,dryRun)=>{
+ if(dryRun||!noticeAttempt)return;
+ const attempt=noticeAttempt;noticeAttempt=null;
+ const here=current(),slot=attempt.slot;
+ if(!slot||here?.avatar!==attempt.avatar||here.chat!==attempt.chat||!noticesEnabled()||active()?.id!==slot.id){
+  lastNotice=null;return;
+ }
+ if(lastNotice===slot.id)return;
+ const form=document.getElementById('form_sheld');if(!form)return;
+ clearNotice();lastNotice=slot.id;
+ const notice=document.createElement('div');notice.id='wk-slot-notice';notice.setAttribute('role','status');
+ form.append(notice);notice.textContent='✓ ‘'+slot.title+'’ 캐시트 적용 확인';
+ noticeTimer=setTimeout(()=>notice.remove(),3200);
+});
+events.on(e.GENERATION_STOPPED,()=>{noticeAttempt=null});
+events.on(e.GENERATION_ENDED,()=>{noticeAttempt=null});
 function slotEntries() {
  const matches=matchingOutlets(),slot=active(matches);
  if(!slot)return [];
@@ -65,9 +96,9 @@ events.on(e.WORLDINFO_ENTRIES_LOADED,({characterLore})=>{
  }
 });
 let flushEditor=async()=>{};
-events.on(e.GENERATION_AFTER_COMMANDS,async(type)=>{generationType=type||'normal';const h=current();if(h&&enabled()&&!records.has(h.avatar)&&matchingOutlets().size)await load(h.avatar)});
+events.on(e.GENERATION_AFTER_COMMANDS,async(type,_options,dryRun)=>{generationType=type||'normal';const h=current();noticeAttempt=!dryRun&&noticesEnabled()&&enabled()&&h&&['normal','swipe','regenerate','continue'].includes(generationType)?{avatar:h.avatar,chat:h.chat}:null;if(h&&enabled()&&!records.has(h.avatar)&&matchingOutlets().size)await load(h.avatar)});
 document.addEventListener('visibilitychange',()=>{const h=current();if(document.visibilityState==='visible'&&h&&enabled()&&!closeEditor)load(h.avatar).catch(err=>console.warn('[Weave Kit]',err.message))});
-events.on(e.CHAT_CHANGED,async()=>{session++;const close=closeEditor;closeEditor=null;if(close)await close();const h=current();if(enabled()&&h)await load(h.avatar)});
+events.on(e.CHAT_CHANGED,async()=>{clearNotice();session++;const close=closeEditor;closeEditor=null;if(close)await close();const h=current();if(enabled()&&h)await load(h.avatar)});
 events.on(e.CHARACTER_RENAMED,async(before,after)=>{await flushEditor();await request('rename',{before,after});records.delete(before);records.delete(after)});
 async function open(){
  const here=current();if(!here){toastr.info('캐릭터의 개인 채팅을 먼저 열어 주세요.');return}
@@ -82,7 +113,7 @@ async function open(){
  }
  const html=await (await fetch(new URL('editor.html',url))).text();if(ticket!==session||current()?.chat!==here.chat)return;
  const shell=document.createElement('dialog');shell.className='wk-window';shell.innerHTML=html;document.body.append(shell);
- const ui=openEditor(shell,{state,here,save,cardFields:raw,storageError,enabled,setEnabled(value){const c=ctx();c.extensionSettings.weaveKit={...c.extensionSettings.weaveKit,enabled:value};c.saveSettingsDebounced()},compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),close:()=>shell.close()});flushEditor=ui.flush;
+ const ui=openEditor(shell,{state,here,save,cardFields:raw,storageError,enabled,setEnabled:value=>setOption('enabled',value),noticesEnabled,setNotices:value=>setOption('confirmToast',value),compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),close:()=>shell.close()});flushEditor=ui.flush;
  let closing;function dispose(){if(!closing)closing=ui.flush().catch(err=>toastr.error(err.message)).finally(()=>{ui.dispose();shell.remove();if(closeEditor===dispose)closeEditor=null;if(flushEditor===ui.flush)flushEditor=async()=>{}});return closing}
  closeEditor=dispose;shell.addEventListener('close',dispose,{once:true});shell.showModal();
 }
