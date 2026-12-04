@@ -6,14 +6,14 @@ const categories=['성격','킨크','NPC'];function fresh(title){return {id:uid(
 const uid=()=>globalThis.crypto?.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('');
 let slots=state.slots,index=slots.findIndex(s=>s.id===state.bindings[here.chat]),field=0,opened=[true,false,false],timer,dirty=false,serial=0,inFlight=Promise.resolve();
 async function flush(){clearTimeout(timer);if(!dirty)return inFlight;dirty=false;const n=serial;const p=api.save(state);inFlight=p;try{await p;if(n===serial)q('#saved').textContent='저장됨'}catch(e){dirty=true;q('#saved').textContent=e.message;throw e}}
-function saved(){if(slots[index])state.bindings[here.chat]=slots[index].id;else delete state.bindings[here.chat];dirty=true;serial++;q('#saved').textContent='저장 중…';clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>toastr.error(e.message)),350)}
+function saved(){if(slots[index])state.bindings[here.chat]=slots[index].id;else delete state.bindings[here.chat];dirty=true;serial++;q('#saved').textContent='저장 중…';clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>api.showError(e.message)),350)}
 const translate=q('#translate');
 function resetTranslation(){q('#sheet').readOnly=false;translate.title=translate.ariaLabel='한국어 번역 보기';translate.setAttribute('aria-pressed','false')}
 translate.onclick=async()=>{
  const area=q('#sheet'),source=slots[index]?.fields[field]??'';
  if(area.readOnly){area.value=source;resetTranslation();return}
  const old=slots[index],key=field;
- let result;try{const r=await fetch('/api/translate/google',{method:'POST',headers:SillyTavern.getContext().getRequestHeaders(),body:JSON.stringify({text:source,lang:'ko'})});if(!r.ok)throw Error();result=await r.text()}catch{toastr.error('구글 번역 요청 실패');return}
+ let result;try{const r=await fetch('/api/translate/google',{method:'POST',headers:SillyTavern.getContext().getRequestHeaders(),body:JSON.stringify({text:source,lang:'ko'})});if(!r.ok)throw Error();result=await r.text()}catch{api.showError('구글 번역 요청 실패');return}
  if(!root.isConnected||old!==slots[index]||key!==field||source!==old.fields[key])return;
  clearTransfer();area.readOnly=true;area.value=result;translate.title=translate.ariaLabel='원문 보기';translate.setAttribute('aria-pressed','true')
 };
@@ -21,7 +21,7 @@ function btn(host,label,title,action,cls=''){const b=el('button');b.textContent=
 function modal(title,node,commit){const d=q('dialog');d.querySelector('h3').textContent=title;q('#detail').replaceChildren(node);d.returnValue='';d.onclose=()=>{if(d.returnValue==='ok'&&commit){commit();render();saved()}};d.showModal()}
 function manage(a){if(a==='새 슬롯'){
  let n=slots.length+1;while(slots.some(s=>s.title==='슬롯 '+n))n++;
- slots.push(fresh('슬롯 '+n));index=slots.length-1;render();saved();flush().catch(e=>toastr.error(e.message));return
+ slots.push(fresh('슬롯 '+n));index=slots.length-1;render();saved();flush().catch(e=>api.showError(e.message));return
 }const s=slots[index],input=el('input');if(['새 슬롯','이름 변경','복제'].includes(a)){input.value=a==='새 슬롯'?'새 슬롯':s.title+(a==='복제'?' 복사본':'');input.setAttribute('aria-label','슬롯 이름');modal(a,input,()=>{const title=input.value.trim();if(!title)return;if(a==='이름 변경')s.title=title;else{slots.push(a==='복제'?{...structuredClone(s),id:uid(),title}:fresh(title));index=slots.length-1}})}else{const p=el('p');p.textContent=a==='초기화'?'‘'+s.title+'’ 슬롯의 캐시트를 최초 원본으로 복원하고, 이 슬롯의 분리 정보와 주입 설정을 초기화할까요?':'‘'+s.title+'’ 슬롯을 삭제할까요?';modal(a,p,()=>{if(a==='초기화')slots[index]={...fresh(s.title),id:s.id};else{slots.splice(index,1);for(const [chat,id] of Object.entries(state.bindings))if(id===s.id)delete state.bindings[chat];index=-1}})}}
 const tools=[['+','새 슬롯'],['✎','이름 변경'],['▢','복제'],['×','삭제']];
 const mobileSymbols=['plus','pencil','copy','trash-2'];
@@ -87,7 +87,7 @@ const toggle=q('[data-act=enable]');toggle.onclick=()=>{api.setEnabled(!api.enab
 ['상시','키워드'].forEach((label,m)=>btn(row,label,label+' 주입',()=>{g.mode=m;if(m)opened[i]=true;render();saved()},'mode').setAttribute('aria-pressed',g.mode===m));const check=el('input');check.type='checkbox';check.checked=g.enabled;check.title=name+' 활성화';check.setAttribute('aria-label',check.title);check.onchange=()=>{g.enabled=check.checked;render();saved()};row.append(check);if(opened[i]){const detail=el('div');detail.className='details';const area=el('textarea');area.placeholder=name+' 내용 입력';area.setAttribute('aria-label',area.placeholder);area.value=g.text;wireDrop(area,i);area.oninput=()=>{g.text=area.value;refreshCount();saved()};detail.append(area);if(g.mode){const keys=el('input');keys.placeholder='키워드 입력 · 비워 두면 Archive Lore 검색 대상';keys.setAttribute('aria-label',keys.placeholder);keys.value=g.keys;keys.oninput=()=>{g.keys=keys.value;saved()};detail.append(keys)}wrap.append(detail)}q('#groups').append(wrap)})}
 for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{root.dataset.tab=b.dataset.tab;tabs()};function tabs(){root.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===(root.dataset.tab||'card')))}tabs();
 q('[data-act=reroll]').onclick=()=>manage('초기화');q('[data-act=expand]').onclick=()=>{const area=el('textarea');area.className='wk-expanded-sheet';area.value=slots[index].fields[field];area.setAttribute('aria-label',names[field]);modal('확대 편집 · '+names[field],area,()=>slots[index].fields[field]=area.value)};
-q('[data-act=backup]').onclick=async()=>{try{await flush();const blob=await api.backup(),link=el('a');link.href=URL.createObjectURL(blob);link.download='weave-kit-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}catch(e){toastr.error(e.message)}};
+q('[data-act=backup]').onclick=async()=>{try{await flush();const blob=await api.backup(),link=el('a');link.href=URL.createObjectURL(blob);link.download='weave-kit-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}catch(e){api.showError(e.message)}};
 const sheet=q('#sheet'),tray=q('#transfer'),undoLine=q('#undo-line');
 let range=null,lastMove=null;
 function clearTransfer(){q('#place').hidden=true;range=null;tray.hidden=true;undoLine.hidden=true;lastMove=null}
@@ -163,10 +163,10 @@ sizeSlider.onchange=()=>{try{localStorage.setItem('weave-kit-font-px',sizeSlider
 document.addEventListener('pointerdown',e=>{if(!sizeMenu.contains(e.target))sizeMenu.open=false},{signal:listeners.signal});
 sizeMenu.onkeydown=e=>{if(e.key==='Escape'){sizeMenu.open=false;sizeMenu.querySelector('summary').focus()}}; const viewport=window.visualViewport;function fit(){if(viewport){root.parentElement.style.setProperty('--wk-visible',viewport.height+'px');root.parentElement.style.setProperty('--wk-visible-top',viewport.offsetTop+'px')}}viewport?.addEventListener('resize',fit);viewport?.addEventListener('scroll',fit);fit();q('[data-act=close]').onclick=api.close;
 const bring=btn(q('#slot-actions'),'','캐릭터 / 슬롯 불러오기',async()=>{
- try{await flush();const library=await api.library();const sources=library.filter(c=>c.slots.length);if(!sources.length){toastr.info('불러올 슬롯이 없습니다.');return}
+ try{await flush();const library=await api.library();const sources=library.filter(c=>c.slots.length);if(!sources.length){api.showNotice('불러올 슬롯이 없습니다.');return}
  const box=el('div'),character=el('select'),slot=el('select');character.ariaLabel='출처 캐릭터';slot.ariaLabel='출처 슬롯';
  sources.forEach(c=>character.add(new Option(c.avatar)));function update(){slot.replaceChildren(...sources[character.selectedIndex].slots.map(s=>new Option(s.title)))}character.onchange=update;update();box.append(character,slot);
  modal('캐릭터 / 슬롯 불러오기',box,()=>{const copy=structuredClone(sources[character.selectedIndex].slots[slot.selectedIndex]);copy.id=uid();copy.title+=' (복사본)';slots.push(copy);index=slots.length-1})
- }catch(e){toastr.error(e.message)}
+ }catch(e){api.showError(e.message)}
 });bring.innerHTML='<i class="fa-solid fa-file-import"></i>';bring.dataset.import='true';
 if(api.storageError){q('#saved').textContent=api.storageError+' · 원본 보기만 가능';toggle.disabled=true;q('[data-act=backup]').disabled=true}render();return {flush,dispose(){clearTimeout(cardTimer);cardRevision++;listeners.abort();clearTimeout(timer);viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit)}}}

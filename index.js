@@ -39,11 +39,63 @@ function save(state){const snapshot=structuredClone(state);const previous=pendin
  pending.set(state.avatar,task);task.finally(()=>{if(pending.get(state.avatar)===task)pending.delete(state.avatar)}).catch(()=>{});return task}
 function active(matches){const here=current();if(!here||!enabled())return;const rec=records.get(here.avatar),id=rec?.bindings[here.chat];if(!id||!(matches??matchingOutlets()).size)return;return rec.slots.find(s=>s.id===id)}
 function noticesEnabled(){return ctx().extensionSettings.weaveKit?.confirmToast===true}
-let noticeAttempt=null,lastNotice=null,noticeTimer;
+let noticeAttempt=null,lastNotice=null;
+function showNotice(message,error=false){
+ const form=document.getElementById('form_sheld');if(!form)return;
+ const id=error?'wk-error-notice':'wk-slot-notice';
+ document.getElementById(id)?.dismiss?.();
+ const anchor=document.createElement('div'),notice=document.createElement('div');
+ anchor.className='wk-notice-anchor';form.append(anchor);
+ notice.className='wk-bottom-toast';notice.id=id;notice.lang='ko';
+ notice.setAttribute('role',error?'alert':'status');
+
+ const label=document.createElement('span');label.textContent=String(message);notice.append(label);
+ if(error){
+  const close=document.createElement('button');close.type='button';close.textContent='닫기';close.onclick=()=>notice.dismiss();notice.append(close);
+ }
+ anchor.append(notice);
+ let observer,timer,modal;
+ function position(){
+  const r=anchor.getBoundingClientRect();
+  const v=window.visualViewport;
+  notice.style.left=(r.left+r.width/2)+'px';
+  notice.style.top=Math.max(v?.offsetTop||0,Math.min(r.top,(v?(v.offsetTop+v.height):innerHeight)-notice.offsetHeight-2))+'px';
+  anchor.style.height=notice.offsetHeight+'px';
+ }
+ function mount(){
+  modal?.removeEventListener('close',mount);
+  modal=Array.from(document.querySelectorAll('dialog:modal')).at(-1);
+  (modal||anchor).append(notice);
+  notice.showPopover();position();
+  modal?.addEventListener('close',mount,{once:true});
+ }
+ if(typeof notice.showPopover==='function'){
+  notice.popover='manual';mount();
+  observer=new ResizeObserver(position);observer.observe(notice);observer.observe(form);observer.observe(anchor);
+  window.addEventListener('scroll',position,true);window.visualViewport?.addEventListener('resize',position);
+ }
+ notice.dismiss=()=>{
+  clearTimeout(timer);observer?.disconnect();window.removeEventListener('scroll',position,true);
+  window.visualViewport?.removeEventListener('resize',position);modal?.removeEventListener('close',mount);notice.remove();anchor.remove();
+ };
+ if(!error)timer=setTimeout(notice.dismiss,5000);
+}
+function showError(reason,context='위브키트'){
+ const raw=String(reason?.message||reason||'');
+ const message=/[가-힣]/.test(raw)?raw:/fetch|network|connection/i.test(raw)?'서버에 연결하지 못했어요.':'작업을 완료하지 못했어요.';
+ showNotice(context+' 오류 · '+message+(raw&&message!==raw?' ('+raw+')':''),true);
+}
 function clearNotice(){
  noticeAttempt=null;lastNotice=null;
- clearTimeout(noticeTimer);document.getElementById('wk-slot-notice')?.remove();
+ document.getElementById('wk-slot-notice')?.dismiss?.();
 }
+globalThis.weaveKitArchiveError=reason=>showError(reason,'아카이브 로어');
+globalThis.weaveKitWorldFileWarning=(file,action)=>{
+ if(!enabled())return false;
+ const name=typeof file==='string'?file.trim():'';
+ showNotice('월드 인포 · '+action+' 오류: '+(name?'‘'+name+'’ 로어북을 열 수 없어요.':'요청한 로어북 파일명이 비어 있어요.'),true);
+ return true;
+};
 function setOption(key,value){
  const c=ctx();c.extensionSettings.weaveKit={...c.extensionSettings.weaveKit,[key]:value};
  clearNotice();c.saveSettingsDebounced();
@@ -65,10 +117,7 @@ events.on(e.GENERATE_AFTER_DATA,(_data,dryRun)=>{
  if(lastNotice===slot.id)return;
  const form=document.getElementById('form_sheld');if(!form)return;
  clearNotice();lastNotice=slot.id;
- const notice=document.createElement('div');notice.id='wk-slot-notice';notice.setAttribute('role','status');
- notice.lang='ko';notice.textContent='캐릭터 시트를 적용했어요 · '+slot.title;
- form.append(notice);
- noticeTimer=setTimeout(()=>notice.remove(),5000);
+ showNotice('캐릭터 시트를 적용했어요 · '+slot.title);
 });
 events.on(e.GENERATION_STOPPED,()=>{noticeAttempt=null});
 events.on(e.GENERATION_ENDED,()=>{noticeAttempt=null});
@@ -78,22 +127,23 @@ function slotEntries() {
  return slot.groups.flatMap((group,i)=>{
   const outletName=outlets[i];
   if(!matches.has(outletName)||!group.enabled||!group.text.trim())return [];
-  return [{...structuredClone(newWorldInfoEntryTemplate),world:'weave-kit/'+slot.id,uid:i,
+  return [{...structuredClone(newWorldInfoEntryTemplate),world:'weave-kit/'+slot.id+(group.mode===0?'/archive':''),uid:i,
    comment:['성격','킨크','NPC'][i],position:world_info_position.outlet,outletName,
    constant:group.mode===0,key:group.keys.split(',').map(k=>k.trim()).filter(Boolean),
    content:group.text,order:100,disable:false}];
  });
 }
-// Archive Lore searches only the keyless green entries in this separate, read-only book.
-globalThis.weaveKitArchiveSource=()=>{
- const entries=slotEntries().filter(entry=>!entry.constant&&!entry.key.length);
+// Older Archive adapters accept only keyless search records.
+globalThis.weaveKitArchiveSource=(version=1)=>{
+ const entries=slotEntries().filter(entry=>entry.constant?version>=2:!entry.key.length);
  if(!entries.length)return null;
- const name=entries[0].world+'/archive';
- return {name,data:{entries:Object.fromEntries(entries.map(entry=>[entry.uid,{...entry,world:name}]))}};
+ const name=entries[0].world.replace(/\/archive$/,'')+'/archive';
+ return {name,data:{entries:Object.fromEntries(entries.map(entry=>[entry.uid,{...entry,key:[],world:name}]))}};
 };
-events.on(e.WORLDINFO_ENTRIES_LOADED,({characterLore})=>{
+events.on(e.WORLDINFO_ENTRIES_LOADED,lists=>{
  for(const entry of slotEntries()){
-  if(!characterLore.some(x=>x.world===entry.world&&x.uid===entry.uid))characterLore.push(entry);
+  const present=Object.values(lists).some(list=>Array.isArray(list)&&list.some(x=>x.world===entry.world&&x.uid===entry.uid));
+  if(!present)lists.characterLore.push(entry);
  }
 });
 let flushEditor=async()=>{};
@@ -102,7 +152,7 @@ document.addEventListener('visibilitychange',()=>{const h=current();if(document.
 events.on(e.CHAT_CHANGED,async()=>{clearNotice();session++;const close=closeEditor;closeEditor=null;if(close)await close();const h=current();if(enabled()&&h)await load(h.avatar)});
 events.on(e.CHARACTER_RENAMED,async(before,after)=>{await flushEditor();await request('rename',{before,after});records.delete(before);records.delete(after)});
 async function open(){
- const here=current();if(!here){toastr.info('캐릭터의 개인 채팅을 먼저 열어 주세요.');return}
+ const here=current();if(!here){showNotice('캐릭터의 개인 채팅을 먼저 열어 주세요.');return}
  if(closeEditor)return;const ticket=++session;
  await unshallowCharacter(ctx().characterId);
  if(current()?.avatar!==here.avatar)return;
@@ -114,14 +164,15 @@ async function open(){
  }
  const html=await (await fetch(new URL('editor.html',url))).text();if(ticket!==session||current()?.chat!==here.chat)return;
  const shell=document.createElement('dialog');shell.className='wk-window';shell.innerHTML=html;document.body.append(shell);
- const ui=openEditor(shell,{state,here,save,cardFields:raw,storageError,enabled,setEnabled:value=>setOption('enabled',value),noticesEnabled,setNotices:value=>setOption('confirmToast',value),compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),close:()=>shell.close()});flushEditor=ui.flush;
- let closing;function dispose(){if(!closing)closing=ui.flush().catch(err=>toastr.error(err.message)).finally(()=>{ui.dispose();shell.remove();if(closeEditor===dispose)closeEditor=null;if(flushEditor===ui.flush)flushEditor=async()=>{}});return closing}
+ const ui=openEditor(shell,{state,here,save,showNotice,showError,cardFields:raw,storageError,enabled,setEnabled:value=>setOption('enabled',value),noticesEnabled,setNotices:value=>setOption('confirmToast',value),compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),close:()=>shell.close()});flushEditor=ui.flush;
+ if(storageError)showError(storageError);
+ let closing;function dispose(){if(!closing)closing=ui.flush().catch(err=>showError(err.message)).finally(()=>{ui.dispose();shell.remove();if(closeEditor===dispose)closeEditor=null;if(flushEditor===ui.flush)flushEditor=async()=>{}});return closing}
  closeEditor=dispose;shell.addEventListener('close',dispose,{once:true});shell.showModal();
 }
 jQuery(()=>{const menu=document.getElementById('extensionsMenu');
  if(!menu||document.getElementById('weave-kit-launcher'))return;
  const button=jQuery('<div id="weave-kit-launcher" class="list-group-item flex-container flexGap5 interactable" role="button" tabindex="0"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i><span>캐시트열기</span></div>');
- button.on('click',()=>open().catch(e=>toastr.error(e.message)));button.on('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();button.trigger('click')}});const launcher=button[0];
+ button.on('click',()=>open().catch(e=>showError(e.message)));button.on('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();button.trigger('click')}});const launcher=button[0];
  menu.append(launcher);
  // Late-loading extensions also append their commands to this menu.
  new MutationObserver(()=>{

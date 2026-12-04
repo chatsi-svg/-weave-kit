@@ -19,6 +19,7 @@ function books() { const names=storedSearchBooks(),kit=kitSource(); return kit?[
  ['!simulation && await backgroundRecall.prepare(type,trace)','!simulation && !kitSource() && await backgroundRecall.prepare(type,trace)'],
  ['const epoch=++generationEpoch;', 'const epoch=++generationEpoch, kitSnapshot=JSON.stringify(kitSource()??null);'],
  ['activeBooks=result.books;recalled=result.selected;', "if(kitSnapshot!==JSON.stringify(kitSource()??null))throw Error('검색 중 Weave Kit 슬롯이 바뀌었습니다. 다시 전송하세요.');\n        activeBooks=result.books;recalled=result.selected;"],
+ ['clearPrompts();abort(true);error(e);','clearPrompts();abort(true);if(kitSnapshot!=="null" && e.name!=="AbortError" && globalThis.weaveKitArchiveError)globalThis.weaveKitArchiveError(e);else error(e);'],
  ['[...books(),name].filter(Boolean)','[...storedSearchBooks(),name].filter(Boolean)'],
 ];
 const back=[
@@ -55,12 +56,20 @@ export function configureArchive(root,remove=false){
   if(changes.has(target))return;
   const original=fs.readFileSync(target,'utf8');
   let modified=original.replaceAll('\r\n','\n');
+  const legacy=rules===front?'globalThis.weaveKitArchiveSource?.()':'e.constant===false&&e.disable===false';
+  const current=rules===front?'globalThis.weaveKitArchiveSource?.(2)':"typeof e.constant==='boolean'&&e.disable===false";
   for(const [before,after] of rules){
+   if(after.includes(legacy)&&modified.includes(after.replace(legacy,current)))
+    modified=modified.replace(after.replace(legacy,current),()=>after);
    const [from,to]=remove?[after,before]:[before,after];
    if(modified.includes(after)){if(!remove)continue;}
    else if(remove&&modified.includes(before))continue;
    if(modified.split(from).length!==2)throw Error('Archive Lore 연동 버전을 확인해 주세요: '+file);
    modified=modified.replace(from,()=>to);
+  }
+  if(!remove){
+   for(const [,after] of rules)if(after.includes(legacy))
+    modified=modified.replace(after,()=>after.replace(legacy,current));
   }
   if(original.includes('\r\n'))modified=modified.replaceAll('\n','\r\n');
   changes.set(target,{original,modified});

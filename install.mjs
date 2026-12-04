@@ -30,6 +30,27 @@ if(!fn.includes(marker)){
  for(const k of ['system_prompt','scenario','mes_example'])fn=fn.replace('chat_metadata.'+k+' ||','(!slot && chat_metadata.'+k+') ||');
  script=script.slice(0,start)+fn+script.slice(end);
 }
+// Retain ST's slash-command diagnostics and fallback when the extension is off.
+const worldFile=path.join(root,'public/scripts/world-info.js');
+if(fs.existsSync(worldFile)){
+ const original=fs.readFileSync(worldFile,'utf8');
+ const actions={getEntriesFromFile:'항목 조회',createEntryCallback:'항목 생성',setEntryFieldCallback:'항목 수정'};
+ let next=original;
+ for(const [fn,title] of Object.entries(actions)){
+  const start=next.indexOf('async function '+fn+'(');
+  if(start<0)continue;
+  const end=next.indexOf('\n    }',start);
+  if(end<0)continue;
+  const body=next.slice(start,end);
+  if(body.includes('weaveKitWorldFileWarning'))continue;
+  const updated=body.replace(/toastr\.warning\((?:'Valid World Info file name is required'|t`Valid World Info file name is required`)\);/,line=>
+   `if (!globalThis.weaveKitWorldFileWarning?.(file, '${title}')) ${line}`);
+  next=next.slice(0,start)+updated+next.slice(end);
+ }
+ if(next!==original){
+  const temp=worldFile+'.weave-kit.tmp';fs.writeFileSync(temp,next,{flag:'wx'});fs.renameSync(temp,worldFile);
+ }
+}
 const publicExtensions=path.join(root,'public/scripts/extensions/third-party');
 const inExtensionDir=path.dirname(src)===publicExtensions || path.basename(path.dirname(src))==='extensions';
 if(!inExtensionDir&&!process.argv.includes('--plugin-only')){
