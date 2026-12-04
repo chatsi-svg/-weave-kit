@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {configureReaders} from './reader-compat.mjs';
 import {configureArchive} from './archive-compat.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -11,6 +12,8 @@ function findServer(start){
 }
 const root=process.argv[2]?path.resolve(process.argv[2]):findServer(src)||findServer(process.cwd());
 if(!root)throw Error('SillyTavern 설치 경로를 마지막 인수로 지정하세요.');
+if(process.argv.includes('--remove-readers')){configureReaders(root,true);process.exit(0)}
+if(!process.argv.includes('--remove-archive'))configureReaders(root);
 configureArchive(root,process.argv.includes('--remove-archive'));
 if(process.argv.includes('--remove-archive'))process.exit(0);
 const file=path.join(root,'public/script.js');

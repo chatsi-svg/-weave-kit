@@ -1,4 +1,4 @@
-import {newWorldInfoEntryTemplate,world_info_position} from '../../../world-info.js';
+import {newWorldInfoEntryTemplate,world_info_position,selected_world_info,METADATA_KEY} from '../../../world-info.js';
 import {openEditor} from './editor.js';
 import {unshallowCharacter} from '../../../../script.js';
 import {promptManager} from '../../../openai.js';
@@ -12,11 +12,11 @@ let session=0,closeEditor=null;
 function current(){const c=ctx(),card=c.characters[c.characterId];return !c.groupId&&card&&c.chatId?{card,avatar:card.avatar,chat:c.chatId}:null}
 function enabled(){return ctx().extensionSettings.weaveKit?.enabled===true}
 let generationType='normal';
-function matchingOutlets(){
+function matchingOutlets(type=generationType){
  const matches=new Set();
  if(!enabled()||ctx().mainApi!=='openai'||!promptManager?.activeCharacter)return matches;
  for(const prompt of promptManager.getPromptsForCharacter(promptManager.activeCharacter,true)){
-  if(!promptManager.shouldTrigger(prompt,generationType))continue;
+  if(!promptManager.shouldTrigger(prompt,type))continue;
   let parsed=parsedOutlets.get(prompt);
   if(!parsed||parsed.content!==prompt.content){
    const content=(prompt.content||'').replace(/\{\{\/\/[\s\S]*?\}\}/g,'');
@@ -38,6 +38,21 @@ function save(state){const snapshot=structuredClone(state);const previous=pendin
  const task=previous.then(async()=>{const result=await request('save',{...snapshot,revision:state.revision});state.revision=result.revision});
  pending.set(state.avatar,task);task.finally(()=>{if(pending.get(state.avatar)===task)pending.delete(state.avatar)}).catch(()=>{});return task}
 function active(matches){const here=current();if(!here||!enabled())return;const rec=records.get(here.avatar),id=rec?.bindings[here.chat];if(!id||!(matches??matchingOutlets()).size)return;return rec.slots.find(s=>s.id===id)}
+globalThis.weaveKitReaderSource=async card=>{
+ const here=current(),matches=matchingOutlets('normal');
+ if(!here||here.card!==card||!matches.size)return;
+ if(!records.has(here.avatar))await load(here.avatar);
+ if(current()?.chat!==here.chat||current()?.card!==card)throw Error('채팅이 변경됐어요. 다시 불러오세요.');
+ const slot=active(matches);if(!slot)return;
+ const titles=['DESCRIPTION','PERSONALITY','SCENARIO','EXAMPLE DIALOGUE','SYSTEM PROMPT','POST-HISTORY INSTRUCTIONS'];
+ const sheet=slot.fields.flatMap((value,i)=>value.trim()?[titles[i]+':\n'+value]:[]).join('\n\n');
+ const entries=Object.fromEntries(slot.groups.flatMap((g,i)=>g.enabled&&g.text.trim()
+  ?[[i,{uid:i,comment:['성격','킨크','NPC'][i],content:g.text,disable:false}]]:[]));
+ const book='위브키트/'+slot.id;
+ const c=ctx(),books=[...selected_world_info,c.chatMetadata?.[METADATA_KEY],c.powerUserSettings?.persona_description_lorebook];
+ if(Object.keys(entries).length)books.push(book);
+ return {sheet,books:books.filter(Boolean),book,entries};
+};
 function noticesEnabled(){return ctx().extensionSettings.weaveKit?.confirmToast===true}
 let noticeAttempt=null,lastNotice=null;
 function showNotice(message,error=false){
