@@ -1,6 +1,6 @@
 # Weave Kit
 
-SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯별로 관리합니다. **마법봉 → 캐시트열기**로 편집창을 열고 다운로드 옆 **사용 ON/OFF** 스위치로 프롬프트 적용을 켭니다. 슬롯 미연결 상태에서는 원본 캐시트가 보입니다. **＋**를 누르면 원본으로 새 슬롯을 만들어 현재 채팅에 연결하며 연필 버튼으로 이름을 바꿀 수 있습니다.
+SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯별로 관리합니다. **마법봉 → 캐시트열기**로 편집창을 열고 다운로드 옆 **ON/OFF** 스위치로 프롬프트 적용을 켭니다. 슬롯 미연결 상태에서는 원본 캐시트가 보입니다. **＋**를 누르면 원본으로 새 슬롯을 만들어 현재 채팅에 연결하며 연필 버튼으로 이름을 바꿀 수 있습니다.
 
 ## 플러그인 설치
 
@@ -15,7 +15,7 @@ enableServerPlugins: true
 Termux 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128dc031924bbfc2bc7.tar.gz
 ```
 
 ### Oracle Cloud · Ubuntu
@@ -23,7 +23,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
 실리태번을 운영하는 계정으로 SSH에 접속한 직후 실행하세요. Docker 사용 시 서버가 설치된 컨테이너의 셸에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128dc031924bbfc2bc7.tar.gz
 ```
 
 ### Windows
@@ -31,7 +31,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
 PowerShell에서 실행하세요.
 
 ```powershell
-npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
+npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128dc031924bbfc2bc7.tar.gz
 ```
 
 ### macOS
@@ -39,7 +39,7 @@ npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.
 터미널 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/86e8d9b63ba9e410239d8128dc031924bbfc2bc7.tar.gz
 ```
 
 ### 설치기가 바꾸는 파일
@@ -78,8 +78,8 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
 
 ## Archive Lore 임베딩 검색
 
-Archive Lore 0.5.0과 함께 쓸 때는 두 확장을 설치한 뒤 위 플러그인 설치 명령을 실행하고 서버를 재시작하세요. 기존 설치에서는 Weave Kit 확장을 먼저 업데이트하세요. 설치 프로그램이 같은 서버에 있는 Archive Lore 확장의 검색 코드와, 설치되어 있으면 Archive Lore 서버 플러그인의 읽기 코드에 호환 패치를 적용합니다.
+Archive Lore 0.5.0과 함께 쓸 때는 Weave Kit와 Archive Lore 브라우저 확장을 먼저 설치하세요. 그다음 서버 운영자가 위의 환경별 설치 명령을 실행하고 터미널에서 **Archive Lore 슬롯 검색 연동 완료**를 확인한 뒤 서버를 재시작하세요. 접속 중인 사용자는 브라우저를 새로고침하세요. 이후 다른 사용자 계정에 Archive Lore를 개별 설치한 경우에는 운영자가 같은 명령을 다시 실행하세요. 기존 설치에서는 Weave Kit 확장을 먼저 업데이트하세요. 설치 프로그램이 같은 서버에 있는 Archive Lore 확장의 검색 코드와, 설치되어 있으면 Archive Lore 서버 플러그인의 읽기 코드에 호환 패치를 적용합니다.
 
-현재 채팅에서 Weave Kit 사용을 켜고, 슬롯 항목의 활성화를 체크한 뒤 **키워드**를 선택하고 키워드 칸을 비워 두세요. 해당 아웃렛이 있는 프리셋에서 Archive Lore의 기억 검색과 임베딩 모드를 켜면 이 항목도 검색 후보가 됩니다. 초록색은 검색 후보라는 뜻입니다. 실제로 선택된 내용은 Archive Lore의 이번 답변 주입 내역에서 확인하세요. 아웃렛 배치를 유지하기 위해 이런 후보가 있는 턴은 Archive Lore의 일반 검색 경로에서 검색을 끝낸 뒤 답변을 생성합니다. 서버 검색 설정은 그대로 적용됩니다.
+현재 채팅에서 Weave Kit 사용을 켜고, 슬롯 항목의 활성화를 체크한 뒤 **키워드**를 선택하고 키워드 칸을 비워 두세요. 해당 아웃렛이 있는 프리셋에서 Archive Lore의 기억 검색과 임베딩 모드를 켜면 이 항목도 검색 후보가 됩니다. 현재 슬롯은 검색 시 자동으로 연결됩니다. 초록색은 검색 후보라는 뜻입니다. 실제로 선택된 내용은 Archive Lore의 이번 답변 주입 내역에서 확인하세요. 아웃렛 배치를 유지하기 위해 이런 후보가 있는 턴은 Archive Lore의 일반 검색 경로에서 검색을 끝낸 뒤 답변을 생성합니다. 서버 검색 설정은 그대로 적용됩니다.
 
 Archive Lore 업데이트 시 로컬 변경 충돌을 피하려면 같은 설치 명령 끝에 `--remove-archive`를 붙여 연동을 먼저 해제하세요. Archive Lore를 업데이트한 뒤 원래 명령을 다시 실행하세요. 지원하는 검색 코드의 구조가 달라졌으면 설치 프로그램이 해당 파일 이름을 표시합니다.
