@@ -4,11 +4,13 @@ SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯�
 
 ## 플러그인 설치
 
+모든 명령은 **SillyTavern 설치 폴더**(config.yaml과 server.js가 있는 폴더)에서 실행하세요. Windows는 해당 폴더에서 PowerShell을 열고, Android는 Termux 앱, Oracle Cloud는 서버에 SSH로 접속한 터미널, macOS는 터미널에서 해당 폴더로 이동하세요.
+
 ```sh
 node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
 ```
 
-**Termux · Oracle Cloud Linux · macOS**에서 터미널로 직접 실행 중인 서버는 `Ctrl+C`로 멈춘 뒤 SillyTavern 폴더에서 실행하세요.
+**Termux · Oracle Cloud Linux · macOS**에서 터미널로 직접 실행 중인 서버를 `Ctrl+C`로 멈춘 뒤 아래 한 줄로 설치하고 재실행하세요.
 
 ```sh
 node ./public/scripts/extensions/third-party/-weave-kit/install.mjs . && bash ./start.sh
