@@ -10,6 +10,19 @@ SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯�
 node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
 ```
 
+**Oracle Ubuntu에서 SSH 접속 직후** 프롬프트가 `~$`라면 현재 위치는 홈 폴더입니다. SillyTavern을 홈 아래 기본 이름으로 설치했다면 아래 두 줄을 함께 실행하세요.
+
+```bash
+cd ~/SillyTavern &&
+node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
+```
+
+설치 위치가 다르면 다음 명령으로 홈 아래의 SillyTavern 시작 파일을 찾으세요. 출력된 `start.sh`의 상위 폴더가 위 `cd`에 넣을 경로입니다.
+
+```bash
+find "$HOME" -type f -name start.sh -execdir test -f public/script.js \; -print 2>/dev/null
+```
+
 **Termux · Oracle Cloud Linux · macOS**에서 터미널로 직접 실행 중인 서버를 `Ctrl+C`로 멈춘 뒤 아래 한 줄로 설치하고 재실행하세요.
 
 ```sh
