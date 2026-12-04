@@ -114,12 +114,12 @@
 #wk .wk-toast-dot{width:.55em;height:.55em;border:1px solid currentColor;border-radius:50%}
 #wk [data-act=confirm-toast][aria-checked=true]{border-color:var(--ink)}
 #wk [data-act=confirm-toast][aria-checked=true] .wk-toast-dot{background:currentColor}
-#form_sheld:has(> #wk-slot-notice){position:relative}
-#wk-slot-notice{
- position:absolute;inset-inline-start:50%;bottom:calc(100% + .45rem);transform:translateX(-50%);
- width:max-content;max-width:calc(100% - 1rem);box-sizing:border-box;padding:.4em .85em;
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;
- background:var(--SmartThemeBlurTintColor);color:var(--SmartThemeBodyColor);
+/* Reserve a row below the composer so the chat cannot paint over the notice. */
+#form_sheld:has(> #wk-slot-notice){flex-shrink:0}
+#form_sheld > #wk-slot-notice{
+ position:static;display:block;box-sizing:border-box;width:fit-content;max-width:calc(100% - 1rem);
+ margin:.25rem auto;padding:.3em .85em;white-space:normal;overflow-wrap:anywhere;text-align:center;
+ pointer-events:none;background:var(--SmartThemeBlurTintColor);color:var(--SmartThemeBodyColor);
  backdrop-filter:blur(var(--SmartThemeBlurStrength));border:1px solid var(--SmartThemeBorderColor);
  border-radius:.85em;font-size:calc(var(--mainFontSize) * .88);line-height:1.45;
 }

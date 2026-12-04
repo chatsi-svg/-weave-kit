@@ -66,8 +66,9 @@ events.on(e.GENERATE_AFTER_DATA,(_data,dryRun)=>{
  const form=document.getElementById('form_sheld');if(!form)return;
  clearNotice();lastNotice=slot.id;
  const notice=document.createElement('div');notice.id='wk-slot-notice';notice.setAttribute('role','status');
- form.append(notice);notice.textContent='✓ ‘'+slot.title+'’ 캐시트 적용 확인';
- noticeTimer=setTimeout(()=>notice.remove(),3200);
+ notice.lang='ko';notice.textContent='캐릭터 시트를 적용했어요 · '+slot.title;
+ form.append(notice);
+ noticeTimer=setTimeout(()=>notice.remove(),5000);
 });
 events.on(e.GENERATION_STOPPED,()=>{noticeAttempt=null});
 events.on(e.GENERATION_ENDED,()=>{noticeAttempt=null});
