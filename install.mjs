@@ -29,7 +29,7 @@ if(!fn.includes(marker)){
 }
 const publicExtensions=path.join(root,'public/scripts/extensions/third-party');
 const inExtensionDir=path.dirname(src)===publicExtensions || path.basename(path.dirname(src))==='extensions';
-if(!inExtensionDir){
+if(!inExtensionDir&&!process.argv.includes('--plugin-only')){
  const uiPath=path.join(publicExtensions,'weave-kit');
  fs.mkdirSync(uiPath,{recursive:true});
  for(const name of ['manifest.json','index.js','editor.js','editor.html','style.css']){

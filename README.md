@@ -4,45 +4,43 @@ SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯�
 
 ## 플러그인 설치
 
-확장을 **전체 사용자용**으로 설치한 뒤 아래 명령 한 줄을 실행하세요.
+실리태번에서 위브키트 UI 확장을 설치한 다음, 아래 명령을 한 번 실행하세요. 현재 폴더는 어디든 괜찮습니다. 설치기는 위브키트가 있는 실리태번을 찾아 서버 플러그인을 **해당 SillyTavern의 `plugins/weave-kit/`** 에 설치하고 캐시트 읽기 연동을 적용합니다. 서비스를 시작하거나 재시작하지 않습니다. 다음 서버 시작 시 `enableServerPlugins: true`이면 로드됩니다.
 
 ### Android · Termux
 
-Termux 앱에서 실행하세요. 실리태번을 홈의 `SillyTavern` 폴더에 설치한 경우입니다.
+Termux 앱에서 실행하세요.
 
 ```sh
-node "$HOME/SillyTavern/public/scripts/extensions/third-party/-weave-kit/install.mjs"
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
 ```
 
 ### Oracle Cloud · Ubuntu
 
-오라클 서버에 SSH로 접속한 터미널에서 실행하세요. 실리태번을 설치한 계정의 홈 아래 `SillyTavern` 폴더를 기준으로 합니다.
-
-```bash
-node "$HOME/SillyTavern/public/scripts/extensions/third-party/-weave-kit/install.mjs"
-```
-
-### Windows · PowerShell
-
-파일 탐색기에서 SillyTavern 폴더를 열고 주소창에 `powershell`을 입력한 뒤 실행하세요.
-
-```powershell
-node .\public\scripts\extensions\third-party\-weave-kit\install.mjs
-```
-
-### macOS · 터미널
-
-터미널 앱에서 실행하세요. 실리태번을 홈의 `SillyTavern` 폴더에 설치한 경우입니다.
+실리태번을 운영하는 계정으로 SSH에 접속한 직후 실행하세요. Docker 사용 시 서버가 설치된 컨테이너의 셸에서 실행하세요.
 
 ```sh
-node "$HOME/SillyTavern/public/scripts/extensions/third-party/-weave-kit/install.mjs"
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
 ```
 
-설치 위치가 다르면 명령의 `$HOME/SillyTavern`을 실제 폴더 경로로 바꾸세요. 위 명령은 설치만 수행합니다. 서버 플러그인이 활성화되어 있으면 다음 서버 시작 때 적용됩니다.
+### Windows
+
+PowerShell에서 실행하세요.
+
+```powershell
+npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
+```
+
+### macOS
+
+터미널 앱에서 실행하세요.
+
+```sh
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/refs/heads/main.tar.gz
+```
 
 ### 설치기가 바꾸는 파일
 
-- UI 파일을 `public/scripts/extensions/third-party/weave-kit/`에 복사합니다.
+- 위 명령은 이미 설치된 UI 확장을 찾아 사용합니다.
 - 저장 플러그인을 `plugins/weave-kit/`에 복사합니다.
 - `public/script.js`에서 `getCharacterCardFieldsLazy`가 캐시트를 읽는 지점에 작은 연동 코드를 적용합니다. 지원하는 코드 구조인지 먼저 확인합니다. 슬롯이 적용될 때만 읽기용 사본을 만들어 여섯 필드를 바꿉니다. SillyTavern 업데이트로 이 연동 코드가 사라지면 설치기를 다시 실행하세요. 본체 파일에 로컬 변경이 생기므로 Git으로 본체를 업데이트할 때 이 변경을 확인하세요.
 
