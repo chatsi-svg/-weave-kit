@@ -6,6 +6,7 @@ const ctx=()=>SillyTavern.getContext();
 const fields=['description','personality','scenario','mes_example','system_prompt','post_history_instructions'];
 const outlets=['per','kink','NPC'];
 const records=new Map(),pending=new Map();
+const reads=new Map(),parsedOutlets=new WeakMap();
 const url=new URL('.',import.meta.url);
 let session=0,closeEditor=null;
 function current(){const c=ctx(),card=c.characters[c.characterId];return !c.groupId&&card&&c.chatId?{card,avatar:card.avatar,chat:c.chatId}:null}
@@ -16,19 +17,27 @@ function matchingOutlets(){
  if(!enabled()||ctx().mainApi!=='openai'||!promptManager?.activeCharacter)return matches;
  for(const prompt of promptManager.getPromptsForCharacter(promptManager.activeCharacter,true)){
   if(!promptManager.shouldTrigger(prompt,generationType))continue;
-  const content=(prompt.content||'').replace(/\{\{\/\/[\s\S]*?\}\}/g,'');
-  for(const match of content.matchAll(/\{\{\s*outlet\s*::\s*([^{}]+?)\s*\}\}/gi)){
-   if(outlets.includes(match[1]))matches.add(match[1]);
+  let parsed=parsedOutlets.get(prompt);
+  if(!parsed||parsed.content!==prompt.content){
+   const content=(prompt.content||'').replace(/\{\{\/\/[\s\S]*?\}\}/g,'');
+   const names=Array.from(content.matchAll(/\{\{\s*outlet\s*::\s*([^{}]+?)\s*\}\}/gi),m=>m[1]).filter(n=>outlets.includes(n));
+   parsed={content:prompt.content,names};parsedOutlets.set(prompt,parsed);
   }
+  for(const name of parsed.names)matches.add(name);
  }
  return matches;
 }
 async function request(route,data,blob=false){const r=await fetch('/api/plugins/weave-kit/'+route,{method:'POST',headers:ctx().getRequestHeaders(),body:JSON.stringify(data)});if(!r.ok)throw Error(r.status===409?'저장 충돌 · 다른 기기에서 변경했습니다. 다시 불러오세요.':'저장 플러그인 요청 실패 ('+r.status+')');return blob?r.blob():r.json()}
-async function load(avatar,original){if(pending.has(avatar))await pending.get(avatar);const state=await request('state',{avatar,original});if(state)records.set(avatar,state);else records.delete(avatar);return state}
+async function load(avatar,original){
+ const existing=reads.get(avatar);
+ if(existing){const state=await existing;if(state||!original)return state}
+ const task=(async()=>{if(pending.has(avatar))await pending.get(avatar);const state=await request('state',{avatar,original});records.set(avatar,state);return state})();
+ reads.set(avatar,task);try{return await task}finally{if(reads.get(avatar)===task)reads.delete(avatar)}
+}
 function save(state){const snapshot=structuredClone(state);const previous=pending.get(state.avatar)||Promise.resolve();
  const task=previous.then(async()=>{const result=await request('save',{...snapshot,revision:state.revision});state.revision=result.revision});
  pending.set(state.avatar,task);task.finally(()=>{if(pending.get(state.avatar)===task)pending.delete(state.avatar)}).catch(()=>{});return task}
-function active(matches=matchingOutlets()){const here=current();if(!here||!matches.size)return;const rec=records.get(here.avatar);return rec?.slots.find(s=>s.id===rec.bindings[here.chat])}
+function active(matches){const here=current();if(!here||!enabled())return;const rec=records.get(here.avatar),id=rec?.bindings[here.chat];if(!id||!(matches??matchingOutlets()).size)return;return rec.slots.find(s=>s.id===id)}
 globalThis.weaveKitCardFields=(card)=>{if(current()?.card!==card)return;const s=active();return s&&Object.fromEntries(fields.map((k,i)=>[k,s.fields[i]]))};
 const {eventSource:events,eventTypes:e}=ctx();
 events.on(e.WORLDINFO_ENTRIES_LOADED,({characterLore})=>{const matches=matchingOutlets(),s=active(matches);if(!s)return;
@@ -36,7 +45,8 @@ events.on(e.WORLDINFO_ENTRIES_LOADED,({characterLore})=>{const matches=matchingO
  if(characterLore.some(x=>x.world===world&&x.uid===i))return;
  characterLore.push({...structuredClone(newWorldInfoEntryTemplate),world,uid:i,position:world_info_position.outlet,outletName:outlets[i],constant:g.mode===0,key:g.keys.split(',').map(k=>k.trim()).filter(Boolean),content:g.text,order:100,disable:false})})});
 let flushEditor=async()=>{};
-events.on(e.GENERATION_AFTER_COMMANDS,async(type)=>{generationType=type||'normal';const h=current();if(!h||!matchingOutlets().size)return;await flushEditor();await load(h.avatar)});
+events.on(e.GENERATION_AFTER_COMMANDS,async(type)=>{generationType=type||'normal';const h=current();if(h&&enabled()&&!records.has(h.avatar)&&matchingOutlets().size)await load(h.avatar)});
+document.addEventListener('visibilitychange',()=>{const h=current();if(document.visibilityState==='visible'&&h&&enabled()&&!closeEditor)load(h.avatar).catch(err=>console.warn('[Weave Kit]',err.message))});
 events.on(e.CHAT_CHANGED,async()=>{session++;const close=closeEditor;closeEditor=null;if(close)await close();const h=current();if(enabled()&&h)await load(h.avatar)});
 events.on(e.CHARACTER_RENAMED,async(before,after)=>{await flushEditor();await request('rename',{before,after});records.delete(before);records.delete(after)});
 async function open(){
