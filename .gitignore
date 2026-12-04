@@ -1,0 +1,9 @@
+data/
+backups/
+work/
+node_modules/
+config.yaml
+.env*
+*.zip
+*.jsonl
+state.json

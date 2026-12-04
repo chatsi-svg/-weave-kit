@@ -1,0 +1,29 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const src=path.dirname(fileURLToPath(import.meta.url)),root=path.resolve(process.argv[2]||'.');
+const file=path.join(root,'public/script.js');
+let script=fs.readFileSync(file,'utf8');
+const start=script.indexOf('export function getCharacterCardFieldsLazy('),end=script.indexOf('return createLazyFields(resolvers);',start);
+if(start<0||end<0)throw Error('지원하지 않는 캐시트 처리 버전');
+let fn=script.slice(start,end);
+const marker='/* Weave Kit read-only prompt view */';
+if(!fn.includes(marker)){
+ const anchor='const character = characters[currentChid];';
+ const expected=[anchor,'chat_metadata.system_prompt ||','chat_metadata.scenario ||','chat_metadata.mes_example ||'];
+ if(expected.some(s=>fn.split(s).length!==2))throw Error('캐시트 처리 코드가 달라 설치를 중단합니다.');
+ fn=fn.replace(anchor,`const sourceCard = characters[currentChid];
+    ${marker}
+    const slot = !selected_group && sourceCard && globalThis.weaveKitCardFields?.(sourceCard);
+    const character = slot ? { ...sourceCard, ...slot, data: { ...sourceCard.data, ...slot } } : sourceCard;`);
+ for(const k of ['system_prompt','scenario','mes_example'])fn=fn.replace('chat_metadata.'+k+' ||','(!slot && chat_metadata.'+k+') ||');
+ script=script.slice(0,start)+fn+script.slice(end);
+}
+for(const rel of ['public/scripts/extensions/third-party/weave-kit','plugins/weave-kit']){
+ const from=path.join(src,rel),to=path.join(root,rel);
+ if(from!==to)fs.cpSync(from,to,{recursive:true});
+}
+if(script!==fs.readFileSync(file,'utf8')){
+ const temp=file+'.weave-kit.tmp';fs.writeFileSync(temp,script,{flag:'wx'});fs.renameSync(temp,file);
+}
+console.log('Weave Kit 설치 완료. config.yaml에서 enableServerPlugins: true를 확인한 뒤 서버를 재시작하세요.');
