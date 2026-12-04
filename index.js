@@ -45,16 +45,16 @@ async function open(){
  await unshallowCharacter(ctx().characterId);
  if(current()?.avatar!==here.avatar)return;
  here.card=current().card;
- const state=await load(here.avatar,fields.map(k=>here.card.data?.[k]??here.card[k]??''));
+ const raw=fields.map(k=>here.card.data?.[k]??here.card[k]??'');
+ let state,storageError='';
+ try{state=await load(here.avatar,raw)}catch(err){
+  storageError=err.message;state={original:raw,slots:[],bindings:{}};
+ }
  const html=await (await fetch(new URL('editor.html',url))).text();if(ticket!==session||current()?.chat!==here.chat)return;
  const shell=document.createElement('dialog');shell.className='wk-window';shell.innerHTML=html;document.body.append(shell);
- const ui=openEditor(shell,{state,here,save,compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),close:()=>shell.close()});flushEditor=ui.flush;
+ const ui=openEditor(shell,{state,here,save,cardFields:raw,storageError,enabled,setEnabled(value){const c=ctx();c.extensionSettings.weaveKit={...c.extensionSettings.weaveKit,enabled:value};c.saveSettingsDebounced()},compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),close:()=>shell.close()});flushEditor=ui.flush;
  let closing;function dispose(){if(!closing)closing=ui.flush().catch(err=>toastr.error(err.message)).finally(()=>{ui.dispose();shell.remove();if(closeEditor===dispose)closeEditor=null;if(flushEditor===ui.flush)flushEditor=async()=>{}});return closing}
  closeEditor=dispose;shell.addEventListener('close',dispose,{once:true});shell.showModal();
 }
 jQuery(()=>{const button=jQuery('<div class="list-group-item flex-container flexGap5 interactable" role="button" tabindex="0"><i class="fa-solid fa-basket-shopping"></i><span>Weave Kit</span></div>');
- const label=jQuery('<label class="checkbox_label"><input type="checkbox"> 위브키트 사용하기</label>');
- const checkbox=label.find('input').prop('checked',enabled());
- checkbox.on('change',async()=>{const c=ctx();c.extensionSettings.weaveKit={...c.extensionSettings.weaveKit,enabled:checkbox.prop('checked')};c.saveSettingsDebounced();button.toggle(enabled());if(!enabled()&&closeEditor)await closeEditor();else if(enabled()&&current())await load(current().avatar)});
- jQuery('#extensions_settings').append(label);button.toggle(enabled());
  button.on('click',()=>open().catch(e=>toastr.error(e.message)));button.on('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();button.trigger('click')}});jQuery('#extensionsMenu').append(button)});
