@@ -6,19 +6,39 @@ SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯�
 
 확장을 **전체 사용자용**으로 설치한 뒤 아래 명령 한 줄을 실행하세요.
 
-**Oracle SSH · Termux · macOS 터미널** (`~/SillyTavern`에 설치한 경우)
+### Android · Termux
+
+Termux 앱에서 실행하세요. 실리태번을 홈의 `SillyTavern` 폴더에 설치한 경우입니다.
 
 ```sh
-node ~/SillyTavern/public/scripts/extensions/third-party/-weave-kit/install.mjs
+node "$HOME/SillyTavern/public/scripts/extensions/third-party/-weave-kit/install.mjs"
 ```
 
-**Windows PowerShell** (SillyTavern 폴더에서 열기)
+### Oracle Cloud · Ubuntu
+
+오라클 서버에 SSH로 접속한 터미널에서 실행하세요. 실리태번을 설치한 계정의 홈 아래 `SillyTavern` 폴더를 기준으로 합니다.
+
+```bash
+node "$HOME/SillyTavern/public/scripts/extensions/third-party/-weave-kit/install.mjs"
+```
+
+### Windows · PowerShell
+
+파일 탐색기에서 SillyTavern 폴더를 열고 주소창에 `powershell`을 입력한 뒤 실행하세요.
 
 ```powershell
-node ./public/scripts/extensions/third-party/-weave-kit/install.mjs
+node .\public\scripts\extensions\third-party\-weave-kit\install.mjs
 ```
 
-다른 위치에 설치했다면 명령의 SillyTavern 경로만 바꾸세요. 이 명령은 설치만 수행합니다. 플러그인은 `config.yaml`에서 `enableServerPlugins: true`인 상태로 다음에 서버를 시작할 때 로드됩니다.
+### macOS · 터미널
+
+터미널 앱에서 실행하세요. 실리태번을 홈의 `SillyTavern` 폴더에 설치한 경우입니다.
+
+```sh
+node "$HOME/SillyTavern/public/scripts/extensions/third-party/-weave-kit/install.mjs"
+```
+
+설치 위치가 다르면 명령의 `$HOME/SillyTavern`을 실제 폴더 경로로 바꾸세요. 위 명령은 설치만 수행합니다. 서버 플러그인이 활성화되어 있으면 다음 서버 시작 때 적용됩니다.
 
 ### 설치기가 바꾸는 파일
 
