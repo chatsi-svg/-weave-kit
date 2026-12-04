@@ -4,7 +4,25 @@ SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯�
 
 ## 설치
 
-UI 확장, 저장 서버 플러그인, 캐시트 읽기 연동을 함께 설치합니다. 설치 전 SillyTavern을 종료하세요. 아래 명령은 **현재 위치가 SillyTavern 설치 폴더**라고 가정합니다. 저장소에 배포한 후 쓸 수 있는 명령입니다. ZIP으로 받았다면 압축을 풀고 마지막 명령의 설치 스크립트 경로를 압축을 푼 위치로 바꾸세요.
+**확장 메뉴에서 설치**를 누르고 다음 주소를 입력하세요.
+
+```text
+https://github.com/chatsi-svg/-weave-kit.git
+```
+
+그다음 **SillyTavern 설치 폴더**에서 서버 연동 설치기를 한 번 실행하세요. 기본 계정의 개인 설치 기준 명령입니다. 이 명령은 Windows PowerShell, macOS, Linux, Termux에서 동일합니다.
+
+```sh
+node ./data/default-user/extensions/-weave-kit/install.mjs .
+```
+
+다른 계정이나 사용자 데이터 위치를 사용한다면 설치 화면에 나온 실제 확장 폴더의 install.mjs를 지정하세요. 전체 사용자용으로 설치했다면 다음 명령을 사용하세요.
+
+```sh
+node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
+```
+
+config.yaml에서 enableServerPlugins: true를 확인한 뒤 서버를 재시작하세요. 아래는 확장 메뉴를 이용하지 않을 때의 플랫폼별 전체 설치 방법입니다.
 
 ### Android · Termux
 

@@ -19,10 +19,17 @@ if(!fn.includes(marker)){
  for(const k of ['system_prompt','scenario','mes_example'])fn=fn.replace('chat_metadata.'+k+' ||','(!slot && chat_metadata.'+k+') ||');
  script=script.slice(0,start)+fn+script.slice(end);
 }
-for(const rel of ['public/scripts/extensions/third-party/weave-kit','plugins/weave-kit']){
- const from=path.join(src,rel),to=path.join(root,rel);
- if(from!==to)fs.cpSync(from,to,{recursive:true});
+const publicExtensions=path.join(root,'public/scripts/extensions/third-party');
+const inExtensionDir=path.dirname(src)===publicExtensions || path.basename(path.dirname(src))==='extensions';
+if(!inExtensionDir){
+ const uiPath=path.join(publicExtensions,'weave-kit');
+ fs.mkdirSync(uiPath,{recursive:true});
+ for(const name of ['manifest.json','index.js','editor.js','editor.html','style.css']){
+  fs.copyFileSync(path.join(src,name),path.join(uiPath,name));
+ }
 }
+const plugin='plugins/weave-kit';
+fs.cpSync(path.join(src,plugin),path.join(root,plugin),{recursive:true});
 if(script!==fs.readFileSync(file,'utf8')){
  const temp=file+'.weave-kit.tmp';fs.writeFileSync(temp,script,{flag:'wx'});fs.renameSync(temp,file);
 }
