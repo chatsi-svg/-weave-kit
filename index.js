@@ -44,40 +44,42 @@ function showNotice(message,error=false){
  const form=document.getElementById('form_sheld');if(!form)return;
  const id=error?'wk-error-notice':'wk-slot-notice';
  document.getElementById(id)?.dismiss?.();
- const anchor=document.createElement('div'),notice=document.createElement('div');
- anchor.className='wk-notice-anchor';form.append(anchor);
- notice.className='wk-bottom-toast';notice.id=id;notice.lang='ko';
- notice.setAttribute('role',error?'alert':'status');
-
- const label=document.createElement('span');label.textContent=String(message);notice.append(label);
- if(error){
-  const close=document.createElement('button');close.type='button';close.textContent='닫기';close.onclick=()=>notice.dismiss();notice.append(close);
- }
- anchor.append(notice);
- let observer,timer,modal;
+ const notice=document.createElement('button');
+ notice.type='button';notice.className='wk-bottom-toast';notice.id=id;notice.lang='ko';
+ notice.title='눌러서 닫기';
+ const label=document.createElement('span');
+ label.setAttribute('role',error?'alert':'status');label.textContent=String(message);notice.append(label);
+ let timer,modal;
+ const viewport=window.visualViewport;
  function position(){
-  const r=anchor.getBoundingClientRect();
-  const v=window.visualViewport;
+  const r=(document.getElementById('send_form')||form).getBoundingClientRect();
+  const other=error?null:document.getElementById('wk-error-notice');
+  notice.style.maxWidth=Math.max(1,r.width-16)+'px';
   notice.style.left=(r.left+r.width/2)+'px';
-  notice.style.top=Math.max(v?.offsetTop||0,Math.min(r.top,(v?(v.offsetTop+v.height):innerHeight)-notice.offsetHeight-2))+'px';
-  anchor.style.height=notice.offsetHeight+'px';
+  const bottom=Math.min(r.top,viewport?viewport.offsetTop+viewport.height:innerHeight)-6;
+  notice.style.top=Math.max(viewport?.offsetTop||0,bottom-notice.offsetHeight-(other?other.offsetHeight+4:0))+'px';
  }
  function mount(){
   modal?.removeEventListener('close',mount);
   modal=Array.from(document.querySelectorAll('dialog:modal')).at(-1);
-  (modal||anchor).append(notice);
-  notice.showPopover();position();
+  (modal||form).append(notice);
+  notice.showPopover?.();position();
   modal?.addEventListener('close',mount,{once:true});
  }
- if(typeof notice.showPopover==='function'){
-  notice.popover='manual';mount();
-  observer=new ResizeObserver(position);observer.observe(notice);observer.observe(form);observer.observe(anchor);
-  window.addEventListener('scroll',position,true);window.visualViewport?.addEventListener('resize',position);
- }
+ if(typeof notice.showPopover==='function')notice.popover='manual';
+ notice.reposition=position;
+ mount();
+ const observer=new ResizeObserver(()=>{
+  position();if(error)document.getElementById('wk-slot-notice')?.reposition?.();
+ });
+ observer.observe(notice);observer.observe(form);
+ window.addEventListener('scroll',position,true);viewport?.addEventListener('resize',position);
  notice.dismiss=()=>{
-  clearTimeout(timer);observer?.disconnect();window.removeEventListener('scroll',position,true);
-  window.visualViewport?.removeEventListener('resize',position);modal?.removeEventListener('close',mount);notice.remove();anchor.remove();
+  clearTimeout(timer);observer.disconnect();window.removeEventListener('scroll',position,true);
+  viewport?.removeEventListener('resize',position);modal?.removeEventListener('close',mount);notice.remove();
+  if(error)document.getElementById('wk-slot-notice')?.reposition?.();
  };
+ notice.onclick=notice.dismiss;
  if(!error)timer=setTimeout(notice.dismiss,5000);
 }
 function showError(reason,context='위브키트'){

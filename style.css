@@ -114,12 +114,12 @@
 #wk .wk-toast-dot{width:.55em;height:.55em;border:1px solid currentColor;border-radius:50%}
 #wk [data-act=confirm-toast][aria-checked=true]{border-color:var(--ink)}
 #wk [data-act=confirm-toast][aria-checked=true] .wk-toast-dot{background:currentColor}
-/* Reserve a row below the composer so the chat cannot paint over the notice. */
-#form_sheld:has(> .wk-notice-anchor){flex-shrink:0}
+
+
 .wk-bottom-toast{
- position:static;display:block;box-sizing:border-box;width:fit-content;max-width:calc(100% - 1rem);
- margin:.25rem auto;padding:.3em .85em;white-space:normal;overflow-wrap:anywhere;text-align:center;
- pointer-events:none;background:var(--SmartThemeBlurTintColor);color:var(--SmartThemeBodyColor);
+ position:fixed;inset:auto;transform:translateX(-50%);z-index:30000;display:block;box-sizing:border-box;width:fit-content;max-width:calc(100% - 1rem);
+ margin:0;padding:.3em .85em;white-space:normal;overflow-wrap:anywhere;text-align:center;
+ pointer-events:auto;cursor:pointer;background:var(--SmartThemeBlurTintColor);color:var(--SmartThemeBodyColor);
  backdrop-filter:blur(var(--SmartThemeBlurStrength));border:1px solid var(--SmartThemeBorderColor);
  border-radius:.85em;font-size:calc(var(--mainFontSize) * .88);line-height:1.45;
 }
@@ -158,10 +158,9 @@
 #wk dialog textarea.wk-expanded-sheet{display:block;width:100%;height:100%;max-height:none;box-sizing:border-box;resize:none}
 #wk dialog:has(.wk-expanded-sheet) .row{flex:none}
 
-#form_sheld .wk-notice-anchor{width:100%;margin-block:2px}
+
 .wk-bottom-toast[popover]:popover-open{
  position:fixed;inset:auto;margin:0;transform:translateX(-50%);
  max-width:min(92vw,var(--sheldWidth,90vw));max-height:22dvh;overflow:auto;
 }
 #wk-error-notice{pointer-events:auto}
-#wk-error-notice button{margin-inline-start:.6em;font:inherit;color:inherit}
