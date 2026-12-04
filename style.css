@@ -123,4 +123,37 @@
  backdrop-filter:blur(var(--SmartThemeBlurStrength));border:1px solid var(--SmartThemeBorderColor);
  border-radius:.85em;font-size:calc(var(--mainFontSize) * .88);line-height:1.45;
 }
-@media(max-width:620px){#wk header{flex-wrap:wrap}#wk [data-act=confirm-toast]{font-size:.85em}}
+@media(max-width:620px){
+ #wk header{flex-wrap:nowrap;gap:4px;padding:6px 8px}
+ #wk header h2{font-size:clamp(15px,4vw,20px);white-space:nowrap}
+ #wk header .wk-title{gap:2px}
+ #wk header button,#wk #type-control summary{min-height:32px}
+ #wk header button{flex:none;padding:3px 5px}
+ #wk header [data-act=enable],#wk header [data-act=confirm-toast]{font-size:clamp(11px,.9em,14px);gap:3px}
+ #wk header [data-act=close],#wk header [data-act=backup]{display:grid;place-items:center;width:32px;padding:0}
+}
+@media(max-width:440px){
+ #wk header .brand{display:none}
+ #wk header{gap:3px;padding-inline:6px}
+ #wk #type-control summary{width:26px}
+}
+
+#wk .wk-field-row{display:flex;align-items:center;gap:.4em}
+#wk .wk-field-row #field{min-width:0;flex:1}
+#wk #field-tokens{white-space:nowrap}
+#wk header button:is([data-act=enable],[data-act=confirm-toast]){
+ box-sizing:border-box;justify-content:center;width:68px;height:32px;min-width:0;
+ padding:0 3px;gap:3px;font-family:inherit;font-size:12px;line-height:1.2;
+}
+@media(max-width:440px){
+ #wk header button:is([data-act=enable],[data-act=confirm-toast]){width:60px;font-size:11px}
+}
+#wk dialog[open]:has(.wk-expanded-sheet){
+ box-sizing:border-box;position:fixed;inset:calc(var(--wk-visible-top,0px) + 12px) 0 auto;
+ width:min(1040px,calc(100vw - 24px));max-width:none;height:calc(var(--wk-visible,100dvh) - 24px);
+ max-height:none;margin:0 auto;overflow:hidden;padding:clamp(10px,2vw,20px);
+}
+#wk dialog:has(.wk-expanded-sheet) form{display:flex;flex-direction:column;height:100%;gap:8px}
+#wk dialog:has(.wk-expanded-sheet) #detail{min-height:0;flex:1;margin:0}
+#wk dialog textarea.wk-expanded-sheet{display:block;width:100%;height:100%;max-height:none;box-sizing:border-box;resize:none}
+#wk dialog:has(.wk-expanded-sheet) .row{flex:none}
