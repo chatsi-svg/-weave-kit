@@ -8,7 +8,7 @@ SillyTavern의 개인 채팅에서 캐릭터 시트와 분리 정보를 슬롯�
 node ./public/scripts/extensions/third-party/-weave-kit/install.mjs .
 ```
 
-**Termux**에서는 실행 중인 서버를 `Ctrl+C`로 멈춘 뒤 SillyTavern 폴더에서 실행하세요.
+**Termux · Oracle Cloud Linux · macOS**에서 터미널로 직접 실행 중인 서버는 `Ctrl+C`로 멈춘 뒤 SillyTavern 폴더에서 실행하세요.
 
 ```sh
 node ./public/scripts/extensions/third-party/-weave-kit/install.mjs . && bash ./start.sh
