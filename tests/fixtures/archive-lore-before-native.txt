@@ -1,0 +1,112 @@
+// Unmodified source excerpts from foreverharibo-boop/archive-lore at 20b659613ab0e709d940eb7111cfa1935cdbf293. AGPL-3.0-only.
+function additionalBooks() { return normalizeBookNames(chatSettings().additionalBooks); }
+function books() { return resolveSearchBooks(baseBooks(), additionalBooks(), world_names); }
+async function saveAdditionalBooks(names, expectedKey) {
+    const c=getContext(),key=chatContext().key;
+    if(!key || key!==expectedKey)throw Error('채팅이 변경되었습니다. 로어북 연결 설정을 다시 열어 주세요.');
+    if(controller.state().busy || generationInFlight || writing || globalThis.archiveLoreMemoryBooks?.busy?.())throw Error('작업이 끝난 뒤 연결을 변경해 주세요.');
+    const selected=normalizeBookNames(names);
+    if(selected.some(name=>!world_names.includes(name)))throw Error('선택한 로어북을 찾을 수 없습니다. 다시 선택해 주세요.');
+    if(resolveSearchBooks(baseBooks(),selected,world_names).length>100)throw Error(translate('검색할 로어북은 기본 연결을 포함하여 최대 100개입니다.','ArchiveLore_SearchBookLimit'));
+    const previous=c.chatMetadata[NS],next={...previous,additionalBooks:selected};
+    c.chatMetadata[NS]=next;
+    try { await c.saveMetadata(); }
+    catch(error) { if(c.chatMetadata[NS]===next){if(previous===undefined)delete c.chatMetadata[NS];else c.chatMetadata[NS]=previous;}throw error; }
+    if(chatContext().key!==key)throw Error('원래 채팅에 저장했습니다. 현재 채팅의 연결 설정을 다시 열어 주세요.');
+    clearPrompts();controller.clearRecall();controller.invalidateEmbeddingCounts();notifySearchViews();
+}
+async function saveChatSettings(patch) {
+    const c = getContext(); if (!chatContext().key) throw new Error('채팅방에서 설정해 줘.');
+    if (controller.state().busy) throw new Error('작업이 끝난 뒤 설정을 바꿔 줘.');
+    c.chatMetadata[NS] = { ...chatSettings(), ...patch }; await c.saveMetadata(); clearPrompts();controller.invalidateEmbeddingCounts();
+}
+async function loadBook(name) {
+    const response = await fetch('/api/worldinfo/get', { method:'POST', headers:getRequestHeaders(), body:JSON.stringify({name}), cache:'no-cache' });
+    if (!response.ok) throw new Error(`로어북을 읽을 수 없어 (${response.status}): ${name}`);
+    const data = await response.json(); if (!data?.entries || typeof data.entries !== 'object') throw new Error('로어북 형식을 확인해 줘.');
+    return data;
+}
+async function saveBook(name, data) {
+    const response = await fetch('/api/worldinfo/edit', { method:'POST', headers:getRequestHeaders(), body:JSON.stringify({name,data}) });
+    if (!response.ok) throw new Error(`로어북 저장 실패 (${response.status}). 수집 위치는 이동하지 않았어.`);
+    worldInfoCache.set(name, structuredClone(data));
+    await eventSource.emit(event_types.WORLDINFO_UPDATED, name, data);
+}
+const serverInput=async(kind,options,report=async()=>{})=>{
+        const step=async(name,work)=>{const start=Date.now();try{return await work();}finally{await report(name,Date.now()-start);}};
+        await step('embedding-storage',()=>vectorStore.ready());
+        if(globalThis.archiveLoreUndoing)throw Error('직전 수집 되돌리기가 끝난 뒤 실행해 줘.');
+        if(options?.simulationContext){
+            const status=await step('simulation-capability',()=>serverCall('/status'));
+            if(!status.capabilities?.includes('simulationRecallV1'))throw Error('시뮬 기억 검색을 사용하려면 아카이브 로어 서버 플러그인도 업데이트하고 실리를 재시작해 줘.');
+        }
+        const key=chatContext().key;if(!key)throw Error('채팅방에서 실행해 줘.');
+        if(kind==='collect')await ensureBook();
+        const c=getContext();if(typeof c.saveChat!=='function')throw Error('실리태번 대화 저장 기능을 찾을 수 없어.');await step('save-chat',()=>c.saveChat());
+        if(chatContext().key!==key)throw Error('채팅방이 바뀌어서 접수하지 않았어.');
+        const config=normalizeSettings(settings()),templates={};
+        if(kind==='recall' && (config.excludedMemoryWords.length || availableNarrativeNotes(config).length)){
+            const status=await step('search-policy-capability',()=>serverCall('/status'));
+            if(!status.capabilities?.includes('searchPolicyV1'))throw Error('서사 메모·기억 제외 단어를 서버에서 적용하려면 아카이브 로어 서버 플러그인을 업데이트하고 실리를 재시작해 줘.');
+        }
+        if(kind!=='index' && !(kind==='recall' && config.mode==='embedding')){
+            templates.collection=await step('collection-profile',()=>profileTemplate(c,config.profile,proxies));
+            templates.search=config.searchProfile?await step('search-profile',()=>profileTemplate(c,config.searchProfile,proxies)):templates.collection;
+        }
+        if(chatContext().key!==key)throw Error('채팅방이 바뀌어서 접수하지 않았어.');
+        const data={entries:{}},entryTemplate=createWorldInfoEntry('',data);
+        if(entryTemplate)entryTemplate.position=1;
+        const context=await step('snapshot',()=>serverChatSnapshot(chatContext()));
+        return {context,chat:{group:!!c.groupId,id:c.getCurrentChatId?.()||c.chatId,avatar:c.characters?.[c.characterId]?.avatar},settings:config,templates,books:books(),target:target(),initialStart:chatSettings().initialStart||0,options,entryTemplate};
+};
+async function intercept(_chat,_contextSize,abort,type) {
+    const started=Date.now();
+    const detectedSimulation=simulationCapture.take(type);
+    const simulation=settings().simulationEnabled===true?detectedSimulation:null;
+    const epoch=++generationEpoch;
+    injectionRecorder.invalidate();
+    clearPrompts();
+    generationInFlight=true;
+    const context=chatContext(),searchChoice=JSON.stringify([settings().mode,settings().selectionFocus,settings().generousRecall]);
+    const injectionSettings=JSON.stringify(normalizeSettings(settings()));
+    const trace=diagnostics.begin({kind:'generation',chatKey:context.key,chatName:context.name,mode:settings().mode,generationType:type,messageCount:context.messages.length});
+    if(!settings().enabled || !context.key || !books().length || type==='impersonate' || (type==='quiet' && !simulation)) {
+        if(!['quiet','impersonate'].includes(type))injectionRecorder.stage({},null);
+        await trace.finish('skipped',{enabled:settings().enabled,chat:!!context.key,books:books(),type});return;
+    }
+    if(pendingGeneration)await pendingGeneration.trace.finish('superseded',{nextAttempt:trace.id});
+    pendingGeneration=null;
+    try {
+        if(writing)throw new Error('기억 저장이 끝난 뒤 다시 전송해 줘.');
+        const simulationContext=simulation?simulationSearchContext(simulation,simulation.kind==='initial'?null:await readActiveSimulation(),{userName:getContext().name1,characterName:getContext().name2}):null;
+        if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되었어.','AbortError');
+        let result=(!simulation && await backgroundRecall.prepare(type,trace)) || await controller.recall({kind:'generation',generationType:type,trace,...(simulationContext?{simulationContext}:{})});
+        if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되어 검색 결과를 주입하지 않았어.','AbortError');
+        // Relay fills its reserved slots after WI scanning; retain that private
+        // path. Ordinary browser and server recalls use native WI entries.
+        const native=result.deferred?null:await prepareNativeInjection(result,controller.state().lastRecall,normalizeSettings(settings()),text=>getContext().getTokenCountAsync(text,0));
+        if(native)result=native.result;
+        if(epoch!==generationEpoch || generationStopped || chatContext().key!==context.key)throw new DOMException('생성이 중지되어 검색 결과를 주입하지 않았어.','AbortError');
+        if(searchChoice!==JSON.stringify([settings().mode,settings().selectionFocus,settings().generousRecall]))throw Error('검색 중 기억 선별 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
+        if(injectionSettings!==JSON.stringify(normalizeSettings(settings())))throw Error('검색 중 주입 설정이 바뀌어서 주입하지 않았어. 다시 시도해 줘.');
+        activeBooks=result.books;recalled=result.selected;
+        nativeInjection=native?.entries || null;
+        let slots;
+        if(native){
+            controller.markInjected(Date.now()-started,result);
+            slots=native.entries.map(e=>({name:`${e.world}:${e.uid}`,text:e.content,position:e.position,depth:e.depth,role:e.role}));
+        }else{
+            getContext().setExtensionPrompt(PROMPT,result.text,extension_prompt_types.IN_CHAT,1,false);
+            getContext().setExtensionPrompt(CORE_PROMPT,result.core,extension_prompt_types.IN_CHAT,1,false);
+            getContext().setExtensionPrompt(GUIDANCE_PROMPT,result.guidance||'',extension_prompt_types.IN_CHAT,1,false);
+            slots=[{name:PROMPT,text:result.text,position:'IN_CHAT',depth:1},{name:CORE_PROMPT,text:result.core,position:'IN_CHAT',depth:1},{name:GUIDANCE_PROMPT,text:result.guidance||'',position:'IN_CHAT',depth:1}];
+        }
+        await trace.event(result.deferred?'injection.reserved':'injection.installed',{timings:controller.state().lastRecall?.timings,route:native?'world-info':'relay-slots',slots,selected:[...result.selected]});
+        if(epoch===generationEpoch && !generationStopped){
+            pendingGeneration={trace,key:context.key,messageCount:context.messages.length,simulation:!!simulation};
+            if(!result.deferred && !simulation)injectionRecorder.stage(result,controller.state().lastRecall);
+        }
+    } catch(e){if(epoch===generationEpoch)backgroundRecall.cancel();await trace.finish(e.name==='AbortError'?'stopped':'error',errorInfo(e));if(epoch===generationEpoch && chatContext().key===context.key){generationInFlight=false;clearPrompts();abort(true);error(e);}}
+}
+
+        setTarget:async name=>saveChatSettings({target:name,books:[...new Set([...books(),name].filter(Boolean))]}),

@@ -12,6 +12,7 @@ function findServer(start){
 }
 const root=process.argv[2]?path.resolve(process.argv[2]):findServer(src)||findServer(process.cwd());
 if(!root)throw Error('SillyTavern 설치 경로를 마지막 인수로 지정하세요.');
+if(process.argv.includes('--archive-only')){configureArchive(root);process.exit(0)}
 if(process.argv.includes('--remove-readers')){configureReaders(root,true);process.exit(0)}
 if(!process.argv.includes('--remove-archive'))configureReaders(root);
 configureArchive(root,process.argv.includes('--remove-archive'));
