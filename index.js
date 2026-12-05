@@ -1,5 +1,5 @@
 import {newWorldInfoEntryTemplate,world_info_position,selected_world_info,METADATA_KEY} from '../../../world-info.js';
-import {openEditor} from './editor.js';
+import {openEditor,makeIcon} from './editor.js';
 import {unshallowCharacter} from '../../../../script.js';
 import {promptManager} from '../../../openai.js';
 const ctx=()=>SillyTavern.getContext();
@@ -195,7 +195,8 @@ async function open(){
 }
 jQuery(()=>{const menu=document.getElementById('extensionsMenu');
  if(!menu||document.getElementById('weave-kit-launcher'))return;
- const button=jQuery('<div id="weave-kit-launcher" class="list-group-item flex-container flexGap5 interactable" role="button" tabindex="0"><i class="fa-solid fa-basket-shopping" aria-hidden="true"></i><span>캐시트열기</span></div>');
+ const button=jQuery('<div id="weave-kit-launcher" class="list-group-item flex-container flexGap5 interactable" role="button" tabindex="0"><span>캐시트열기</span></div>');
+ button.prepend(makeIcon('basket'));
  button.on('click',()=>open().catch(e=>showError(e.message)));button.on('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();button.trigger('click')}});const launcher=button[0];
  menu.append(launcher);
  // Late-loading extensions also append their commands to this menu.

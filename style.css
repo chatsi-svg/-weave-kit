@@ -100,7 +100,7 @@
     align-items: center;
 }
 
-#weave-kit-launcher > .fa-basket-shopping {
+#weave-kit-launcher > .wk-icon-basket {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -194,3 +194,11 @@
 
 #wk .wk-translation-note{display:block;flex:none;margin:4px 0 0;color:var(--soft);font-size:max(10px,.78em);line-height:1.35;overflow-wrap:anywhere}
 #wk .wk-translation-note[hidden]{display:none!important}
+
+#wk .wk-icon,#weave-kit-launcher .wk-icon{
+ display:inline-block;width:1.12em;height:1.12em;vertical-align:middle;flex-shrink:0;
+ fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none
+}
+#wk .wk-icon-spinner{animation:wk-spin .9s linear infinite}
+@keyframes wk-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#wk .wk-icon-spinner{animation:none}}
