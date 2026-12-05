@@ -89,21 +89,35 @@ for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{root.dataset.t
 q('[data-act=reroll]').onclick=()=>manage('초기화');q('[data-act=expand]').onclick=()=>{const area=el('textarea');area.className='wk-expanded-sheet';area.value=slots[index].fields[field];area.setAttribute('aria-label',names[field]);modal('확대 편집 · '+names[field],area,()=>slots[index].fields[field]=area.value)};
 q('[data-act=backup]').onclick=async()=>{try{await flush();const blob=await api.backup(),link=el('a');link.href=URL.createObjectURL(blob);link.download='weave-kit-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}catch(e){api.showError(e.message)}};
 const sheet=q('#sheet'),tray=q('#transfer'),undoLine=q('#undo-line');
-let range=null,lastMove=null,selectionTimer=null,selecting=false,transferPressed=false;
+let range=null,lastMove=null,selectionTimer=null,selecting=false,transferPressed=false,pressedRange=null;
+const normalizeLines=text=>String(text??'').replace(/\r\n?/g,'\n');
+function rawOffset(text,offset){
+ let raw=0,normalized=0;
+ while(raw<text.length&&normalized<offset){
+  if(text[raw]==='\r'&&text[raw+1]==='\n')raw++;
+  raw++;normalized++;
+ }
+ return raw;
+}
+function captureRange(){
+ const slot=slots[index],start=sheet.selectionStart,end=sheet.selectionEnd,source=sheet.value;
+ if(!slot||sheet.readOnly||end<=start||!source.slice(start,end).trim())return null;
+ return {start,end,source,slot,field,original:slot.fields[field]};
+}
 function clearTransfer(){
- clearTimeout(selectionTimer);selectionTimer=null;range=null;selecting=false;transferPressed=false;tray.hidden=true;undoLine.hidden=true;lastMove=null;
+ clearTimeout(selectionTimer);selectionTimer=null;range=null;selecting=false;transferPressed=false;pressedRange=null;tray.hidden=true;undoLine.hidden=true;lastMove=null;
 }
 function selection(){
  if(transferPressed||sheet.readOnly||document.activeElement!==sheet||!slots[index])return;
  const start=sheet.selectionStart,end=sheet.selectionEnd;
  clearTimeout(selectionTimer);
  if(end<=start||!sheet.value.slice(start,end).trim()){range=null;tray.hidden=true;return}
- range={start,end,source:sheet.value,slot:slots[index],field};
+ range=captureRange();
  if(selecting)return;
  selectionTimer=setTimeout(()=>{if(range&&!transferPressed&&!selecting)tray.hidden=false},180);
 }
 const listeners=new AbortController(),signal=listeners.signal;
-sheet.addEventListener('pointerdown',()=>{transferPressed=false;selecting=true;clearTimeout(selectionTimer);tray.hidden=true},{signal});
+sheet.addEventListener('pointerdown',()=>{transferPressed=false;pressedRange=null;selecting=true;clearTimeout(selectionTimer);tray.hidden=true},{signal});
 function endSelection(){if(!selecting)return;selecting=false;selection()}
 document.addEventListener('pointerup',endSelection,{signal});
 document.addEventListener('pointercancel',endSelection,{signal});
@@ -116,21 +130,27 @@ function relocate(source,start,end,destination,at){
 }
 function move(r,i,before,at){
  const s=slots[index];
- if(!r||!s||r.slot!==s||r.field!==field||r.source!==s.fields[field]||s.groups[i].text!==before){clearTransfer();api.showError('선택 내용이 변경되었습니다. 다시 선택해 주세요.');return}
- const g=s.groups[i],next=relocate(r.source,r.start,r.end,before,at);
+ if(!r||!s||r.slot!==s||r.field!==field||r.original!==s.fields[field]||r.source!==normalizeLines(s.fields[field])||normalizeLines(s.groups[i].text)!==normalizeLines(before)){
+  clearTransfer();api.showError('선택 내용이 변경되었습니다. 다시 선택해 주세요.');return false
+ }
+ const g=s.groups[i],original=s.fields[field],destination=g.text;
+ const next=relocate(original,rawOffset(original,r.start),rawOffset(original,r.end),destination,at===undefined?undefined:rawOffset(destination,at));
  sheet.blur();sheet.setSelectionRange(r.start,r.start);
  s.fields[field]=next.left;g.text=next.right;opened[i]=true;
- render();lastMove={s,field,g,before,source:r.source,next};undoLine.hidden=false;
- undoLine.querySelector('span').textContent=categories[i]+' 항목으로 옮겼어요.';saved();
+ render();lastMove={s,field,g,before:destination,source:original,next};undoLine.hidden=false;
+ undoLine.querySelector('span').textContent=categories[i]+' 항목으로 옮겼어요.';saved();return true;
 }
 categories.forEach((name,i)=>{
  const b=btn(q('#targets'),name,name+'으로 옮기기',()=>{
-  const r=range;if(!r){transferPressed=false;return}
+  const r=pressedRange||captureRange()||range;if(!r){transferPressed=false;return}
   move(r,i,r.slot.groups[i].text);
  });
  b.type='button';
- b.addEventListener('pointerdown',e=>{if(range){transferPressed=true;clearTimeout(selectionTimer);e.preventDefault()}},{signal});
- b.addEventListener('pointercancel',()=>{transferPressed=false},{signal});
+ b.addEventListener('pointerdown',e=>{
+  pressedRange=captureRange()||range;
+  if(pressedRange){transferPressed=true;clearTimeout(selectionTimer);e.preventDefault()}
+ },{signal});
+ b.addEventListener('pointercancel',()=>{pressedRange=null;transferPressed=false;selection()},{signal});
 });
 document.addEventListener('pointerdown',e=>{if(!sheet.contains(e.target)&&!tray.contains(e.target)&&!tray.hidden){clearTimeout(selectionTimer);range=null;tray.hidden=true;transferPressed=false}},{signal});
 q('#mobile-translate').onclick=()=>{q('button[data-tab=card]').click();translate.click()};
@@ -138,7 +158,7 @@ new MutationObserver(()=>{const b=q('#mobile-translate');b.disabled=translate.di
 let dragging=null;
 sheet.addEventListener('dragstart',e=>{
  if(sheet.readOnly||sheet.selectionStart===sheet.selectionEnd)return;
- dragging={slot:slots[index],field,start:sheet.selectionStart,end:sheet.selectionEnd,source:sheet.value};
+ dragging=captureRange();if(!dragging)return;
  e.dataTransfer.effectAllowed='copy';
 });
 sheet.addEventListener('dragend',()=>dragging=null);
@@ -150,7 +170,7 @@ function wireDrop(area,i){
   function finish(e){
    e.stopImmediatePropagation();
    const at=area.selectionEnd-part.length;
-   if(at>=0&&area.value===before.slice(0,at)+part+before.slice(at))move(r,i,before,at);
+   if(at>=0&&area.value===before.slice(0,at)+part+before.slice(at)){if(!move(r,i,before,at))area.value=before}
    else area.value=before;
   }
   area.addEventListener('input',finish,{capture:true,once:true});
