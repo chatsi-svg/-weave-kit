@@ -70,7 +70,7 @@ https://github.com/chatsi-svg/-weave-kit.git
 Termux 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/782ff98ae5cc3a219f8a4747ab16eaba518c8cc7.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1d565b135f352e6416b6fdac6e7995a75058b64d.tar.gz
 ```
 
 ### Oracle Cloud · Ubuntu
@@ -78,7 +78,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/782ff98ae5cc3a219f8a4747
 실리태번을 운영하는 계정으로 SSH에 접속한 직후 실행하세요. Docker 사용 시 서버가 설치된 컨테이너의 셸에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/782ff98ae5cc3a219f8a4747ab16eaba518c8cc7.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1d565b135f352e6416b6fdac6e7995a75058b64d.tar.gz
 ```
 
 ### Windows
@@ -86,7 +86,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/782ff98ae5cc3a219f8a4747
 PowerShell에서 실행하세요.
 
 ```powershell
-npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/782ff98ae5cc3a219f8a4747ab16eaba518c8cc7.tar.gz
+npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/1d565b135f352e6416b6fdac6e7995a75058b64d.tar.gz
 ```
 
 ### macOS
@@ -94,7 +94,7 @@ npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/782ff98ae5cc3a219f8a
 터미널 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/782ff98ae5cc3a219f8a4747ab16eaba518c8cc7.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1d565b135f352e6416b6fdac6e7995a75058b64d.tar.gz
 ```
 
 ### 서버 업데이트와 연동
@@ -102,6 +102,20 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/782ff98ae5cc3a219f8a4747
 설치기는 저장 플러그인을 `plugins/weave-kit/`에 넣고, 실리태번의 `public/script.js`와 `public/scripts/world-info.js`에 슬롯 읽기를 연결해요. 실리태번 업데이트 뒤 이 연결이 사라졌다면 위 명령을 다시 실행하세요.
 
 씬로그·끼끼의상실을 쓰면 설치기가 지원되는 버전의 파일 가져오기 코드에도 연동을 적용해요. 두 확장을 나중에 설치했다면 위 명령을 다시 실행하세요. 해당 확장 업데이트 전에 연동을 풀려면 같은 명령 끝에 `--remove-readers`를 붙여 실행한 뒤, 확장 업데이트가 끝나면 원래 명령으로 다시 연결하세요.
+
+### 아카이브 로어 연동 업데이트
+
+아카이브 로어가 위브키트 슬롯을 정식으로 읽도록 변경되었습니다. **아카이브 로어 확장과 서버 플러그인(0.3.27 이상)**을 함께 업데이트하세요. 새 위브키트 설치기는 아카이브 코드에 연동 패치를 추가하지 않습니다.
+
+기존 설치에서 `archive-lore.js` 또는 `server/jobs.js`의 로컬 변경 때문에 아카이브 업데이트가 막혔다면, 위브키트 확장을 업데이트하고 실리태번을 종료한 뒤 아래 명령을 한 번 실행하세요.
+
+```sh
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1d565b135f352e6416b6fdac6e7995a75058b64d.tar.gz --archive-only
+```
+
+Windows PowerShell에서는 `npx` 대신 `npx.cmd`를 사용하세요. 이 명령은 **아카이브의 기존 위브키트 연동 패치만** 정리합니다. 캐시트·슬롯·채팅·로어북 데이터, 다른 확장 연동 및 저장 플러그인은 수정하지 않습니다. 원본은 실리태번 폴더의 `.weave-kit-archive-backups/`에 백업하며, 패치 외의 개인 수정은 보존합니다. 알려진 패치와 다르게 수정된 파일은 임의로 덮어쓰지 않고 중단합니다.
+
+정리가 완료되면 평소 방법으로 아카이브 로어 확장과 서버 플러그인을 업데이트하고 서버를 재시작하세요. 이미 정식 연동 버전이면 아카이브 파일은 그대로 둡니다. 새 설치기의 기존 `--remove-archive` 옵션도 정식 연동 코드를 제거하지 않습니다.
 
 ## 백업을 다른 서버로 옮기려면
 
