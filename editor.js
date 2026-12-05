@@ -9,8 +9,9 @@ async function flush(){clearTimeout(timer);if(!dirty)return inFlight;dirty=false
 function saved(){if(slots[index])state.bindings[here.chat]=slots[index].id;else delete state.bindings[here.chat];dirty=true;serial++;q('#saved').textContent='저장 중…';clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>api.showError(e.message)),350)}
 const translate=q('#translate');
 let translationOn=false,translationRevision=0,cardTranslation=null,translationLoading=false,translationProgress='';
-const translatedCache=new Map();
+const translatedCache=new Map(),groupTranslations=new WeakMap();
 function syncTranslationButton(){
+ for(const note of root.querySelectorAll('.wk-translation-note'))note.hidden=!translationOn;
  for(const button of [translate,q('#mobile-translate')]){
   button.title=button.ariaLabel=translationLoading?'번역 중 · 취소하려면 누르세요':translationOn?'원문 보기':'한국어 번역 보기';
   button.dataset.translationState=translationLoading?'loading':translationOn?'active':'idle';
@@ -110,14 +111,14 @@ async function refreshTranslation(){
   return {area,source:group.text,current:()=>group.text};
  })];
  const active=()=>translationOn&&revision===translationRevision&&root.isConnected&&slots[index]===slot&&field===key;
- for(const {area,card} of items)area.readOnly=!card;
+ for(const {area} of items)area.readOnly=false;
  const results=await Promise.allSettled(items.map(async({area,source,current,card})=>{
   if(card){
    const mapping=await mappedTranslation(source,(done,total)=>{if(active()){translationProgress=total?done+'/'+total:'';syncTranslationButton()}},active);
    if(active()&&area.isConnected&&current()===source){cardTranslation=mapping;area.value=mapping.display;clearTransfer()}
   }else{
-   const translated=await translateText(source);
-   if(active()&&area.isConnected&&current()===source)area.value=translated;
+   const mapping=await mappedTranslation(source,()=>{},active);
+   if(active()&&area.isConnected&&current()===source){groupTranslations.set(area,mapping);area.value=mapping.display}
   }
  }));
  if(!active())return;
@@ -202,7 +203,7 @@ function syncToastSwitch(){
 toastSwitch.onclick=()=>{api.setNotices(!api.noticesEnabled());syncToastSwitch()};
 syncToastSwitch();
 const toggle=q('[data-act=enable]');toggle.onclick=()=>{api.setEnabled(!api.enabled());render()};function render(){const on=api.enabled();toggle.querySelector('.wk-switch-text').textContent=on?'ON':'OFF';toggle.setAttribute('aria-checked',String(on));toggle.title=on?'위브키트 사용 끄기':'위브키트 사용 켜기';clearTransfer();const s=slots[index];q('#slots').replaceChildren(new Option('슬롯 미연결'),...slots.map(x=>new Option(x.title)));q('#slots').selectedIndex=index+1;q('#binding').textContent='채팅방 · '+here.chat+'　｜　'+(s?(api.compatible()?'적용 슬롯 · ':(api.enabled()?'Outlet 대기 · ':'사용 꺼짐 · '))+s.title:'원본 보기');q('#sheet').value=s?.fields[field]??api.cardFields[field];q('#sheet').readOnly=!s;refreshCardTokens();Array.from(q('#slot-actions').children).forEach((b,i)=>b.disabled=!!api.storageError||(!s&&i!==0&&!b.dataset.import));q('[data-act=expand]').disabled=!s;q('[data-act=reroll]').disabled=!s;q('#groups').replaceChildren();s?.groups.forEach((g,i)=>{const wrap=el('div'),row=el('div'),name=categories[i];wrap.className='group';row.className='row';wrap.append(row);const fold=btn(row,'',name+' 접기/펼치기',()=>{opened[i]=!opened[i];render()},'fold');fold.setAttribute('aria-expanded',opened[i]);const dot=el('span');dot.textContent='●';dot.style.color=!g.enabled?'#939393':g.mode?'#85b893':'#82aee7';fold.append(opened[i]?'▾　':'▸　',dot,'　'+name);const refreshCount=tokenLabel(fold,name,g);
-['상시','키워드'].forEach((label,m)=>btn(row,label,label+' 주입',()=>{g.mode=m;if(m)opened[i]=true;render();saved()},'mode').setAttribute('aria-pressed',g.mode===m));const check=el('input');check.type='checkbox';check.checked=g.enabled;check.title=name+' 활성화';check.setAttribute('aria-label',check.title);check.onchange=()=>{g.enabled=check.checked;render();saved()};row.append(check);if(opened[i]){const detail=el('div');detail.className='details';const area=el('textarea');area.placeholder=name+' 내용 입력';area.setAttribute('aria-label',area.placeholder);area.value=g.text;area.dataset.wkGroup=String(i);area.readOnly=translationOn;wireDrop(area,i);wireGroupPaste(area);area.oninput=()=>{if(translationOn)return;g.text=area.value;refreshCount();syncTranslationButton();saved()};detail.append(area);if(g.mode){const keys=el('input');keys.placeholder='키워드 입력 · 비워 두면 Archive Lore 검색 대상';keys.setAttribute('aria-label',keys.placeholder);keys.value=g.keys;keys.oninput=()=>{g.keys=keys.value;saved()};detail.append(keys)}wrap.append(detail)}q('#groups').append(wrap)});refreshTranslation()}
+['상시','키워드'].forEach((label,m)=>btn(row,label,label+' 주입',()=>{g.mode=m;if(m)opened[i]=true;render();saved()},'mode').setAttribute('aria-pressed',g.mode===m));const check=el('input');check.type='checkbox';check.checked=g.enabled;check.title=name+' 활성화';check.setAttribute('aria-label',check.title);check.onchange=()=>{g.enabled=check.checked;render();saved()};row.append(check);if(opened[i]){const detail=el('div');detail.className='details';const area=el('textarea');area.placeholder=name+' 내용 입력';area.setAttribute('aria-label',area.placeholder);area.value=g.text;area.dataset.wkGroup=String(i);area.readOnly=false;wireDrop(area,i);wireGroupPaste(area);wireTranslatedEditing(area,()=>g.text,value=>{g.text=value;refreshCount();saved()});area.oninput=()=>{if(translationOn){area.value=groupTranslations.get(area)?.display??g.text;return}g.text=area.value;refreshCount();syncTranslationButton();saved()};detail.append(area);if(g.mode){const keys=el('input');keys.placeholder='키워드 입력 · 비워 두면 Archive Lore 검색 대상';keys.setAttribute('aria-label',keys.placeholder);keys.value=g.keys;keys.oninput=()=>{g.keys=keys.value;saved()};detail.append(keys)}wrap.append(detail)}q('#groups').append(wrap)});refreshTranslation()}
 for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{root.dataset.tab=b.dataset.tab;tabs()};function tabs(){if(root.dataset.tab==='notes')clearTransfer();root.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===(root.dataset.tab||'card')))}tabs();
 q('[data-act=reroll]').onclick=()=>manage('초기화');q('[data-act=expand]').onclick=()=>setExpanded(!root.classList.contains('wk-sheet-expanded'));
 q('[data-act=collapse]').onclick=()=>setExpanded(false);
@@ -253,7 +254,57 @@ function selection(){
 }
 const listeners=new AbortController(),signal=listeners.signal;
 // Keep the native mobile selection handles available while preventing translated edits.
-for(const event of ['beforeinput','paste','cut','drop'])sheet.addEventListener(event,e=>{if(translationOn)e.preventDefault()},{signal});
+function translatedLineEdit(mapping,start,end,type){
+ if(start!==end)return null;
+ const units=mapping.map.map(u=>({text:u.text,display:mapping.display.slice(u.displayStart,u.displayEnd),start:u.start,end:u.end,displayStart:u.displayStart,displayEnd:u.displayEnd}));
+ let index,from,to,insert='';
+ if(type==='insertLineBreak'||type==='insertParagraph'){
+  // Snap only to a known sentence boundary; never guess a word-level alignment.
+  const boundaries=[{index:0,pos:0,raw:0},...units.map((u,i)=>({index:i+1,pos:u.displayEnd,raw:u.end}))];
+  const boundary=boundaries.reduce((best,x)=>Math.abs(x.pos-start)<Math.abs(best.pos-start)?x:best);
+  index=boundary.index;from=to=boundary.raw;insert='\n';
+  units.splice(index,0,{text:'\n',display:'\n'});
+ }else if(type==='deleteContentBackward'||type==='deleteContentForward'){
+  index=units.findIndex(u=>u.text==='\n'&&u.display==='\n'&&(type==='deleteContentBackward'?u.displayEnd===start:u.displayStart===start));
+  if(index<0)return null;
+  from=units[index].start;to=units[index].end;units.splice(index,1);
+ }else return null;
+ const original=mapping.original,rawFrom=rawOffset(original,from),rawTo=rawOffset(original,to);
+ const newline=original.includes('\r\n')?'\r\n':original.includes('\r')&&!original.includes('\n')?'\r':'\n';
+ const nextOriginal=original.slice(0,rawFrom)+(insert?newline:'')+original.slice(rawTo);
+ let raw=0,display=0,caret=0;
+ const map=units.map((u,i)=>{
+  const start=raw,displayStart=display;raw+=u.text.length;display+=u.display.length;
+  if(i<index+(insert?1:0))caret=display;
+  return {text:u.text,start,end:raw,displayStart,displayEnd:display};
+ });
+ const nextDisplay=units.map(u=>u.display).join('');
+ if(units.map(u=>u.text).join('')!==normalizeLines(nextOriginal))return null;
+ return {mapping:{original:nextOriginal,display:nextDisplay,map},caret};
+}
+function wireTranslatedEditing(area,getOriginal,setOriginal){
+ function getMapping(){return area===sheet?cardTranslation:groupTranslations.get(area)}
+ function edit(type){
+  if(!translationOn||translationLoading)return;
+  const mapping=getMapping();
+  if(!mapping||mapping.original!==getOriginal()||area.value!==mapping.display)return;
+  const next=translatedLineEdit(mapping,area.selectionStart,area.selectionEnd,type);
+  if(!next)return;
+  if(area===sheet){clearTransfer();cardTranslation=next.mapping}else groupTranslations.set(area,next.mapping);
+  setOriginal(next.mapping.original);area.value=next.mapping.display;area.setSelectionRange(next.caret,next.caret);
+ }
+ area.addEventListener('beforeinput',e=>{
+  if(!translationOn)return;
+  e.preventDefault();if(!e.isComposing)edit(e.inputType);
+ },{signal});
+ area.addEventListener('keydown',e=>{
+  if(!translationOn||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
+  const type={Enter:'insertLineBreak',Backspace:'deleteContentBackward',Delete:'deleteContentForward'}[e.key];
+  if(type){e.preventDefault();edit(type)}
+ },{signal});
+ for(const event of ['paste','cut','drop'])area.addEventListener(event,e=>{if(translationOn)e.preventDefault()},{signal});
+}
+wireTranslatedEditing(sheet,()=>slots[index]?.fields[field],value=>{slots[index].fields[field]=value;refreshCardTokens();saved()});
 sheet.addEventListener('pointerdown',()=>{transferPressed=false;pressedRange=null;selecting=true;clearTimeout(selectionTimer);tray.hidden=true},{signal});
 function endSelection(){if(!selecting)return;selecting=false;selection()}
 document.addEventListener('pointerup',endSelection,{signal});
@@ -273,7 +324,7 @@ function relocate(source,start,end,destination,at){
 }
 function wireGroupPaste(area){
  area.addEventListener('paste',e=>{
-  if(area.readOnly)return;
+  if(area.readOnly||translationOn)return;
   const part=e.clipboardData?.getData('text/plain');
   if(!part)return;
   e.preventDefault();
@@ -318,7 +369,7 @@ sheet.addEventListener('dragend',()=>dragging=null);
 function wireDrop(area,i){
  area.addEventListener('dragover',e=>{if(dragging&&!area.readOnly)e.dataTransfer.dropEffect='copy'});
  area.addEventListener('drop',()=>{
-  if(!dragging||area.readOnly)return;
+  if(!dragging||area.readOnly||translationOn)return;
   const r=dragging,before=area.value,part=r.source.slice(r.start,r.end);
   function finish(e){
    e.stopImmediatePropagation();
