@@ -179,3 +179,10 @@
 #wk.wk-sheet-expanded .sheetbar button{width:36px;height:32px}
 #wk.wk-sheet-expanded #sheet{flex:1;height:auto;min-height:0;resize:none}
 #wk.wk-sheet-expanded #transfer[hidden],#wk.wk-sheet-expanded #undo-line[hidden]{display:none}
+
+#wk [data-act=collapse][hidden]{display:none!important}
+#wk.wk-sheet-expanded .cardpane>.row{display:flex!important;align-items:center;gap:8px}
+#wk.wk-sheet-expanded [data-act=collapse]:not([hidden]){display:inline-flex!important;align-items:center;flex:none;min-height:36px;padding:5px 10px;white-space:nowrap}
+#wk.wk-sheet-expanded .cardpane>.row h3{flex:1;min-width:0}
+#wk.wk-sheet-expanded .sheetbar button[data-act=expand]{display:none}
+#wk textarea{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default}
