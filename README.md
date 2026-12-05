@@ -107,15 +107,62 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/1d565b135f352e6416b6fdac
 
 아카이브 로어가 위브키트 슬롯을 정식으로 읽도록 변경되었습니다. **아카이브 로어 확장과 서버 플러그인(0.3.27 이상)**을 함께 업데이트하세요. 새 위브키트 설치기는 아카이브 코드에 연동 패치를 추가하지 않습니다.
 
-기존 설치에서 `archive-lore.js` 또는 `server/jobs.js`의 로컬 변경 때문에 아카이브 업데이트가 막혔다면, 위브키트 확장을 업데이트하고 실리태번을 종료한 뒤 아래 명령을 한 번 실행하세요.
+기존 설치에서 `archive-lore.js` 또는 `server/jobs.js`의 로컬 변경 때문에 아카이브 업데이트가 막혔다면, **위브키트 확장을 업데이트하고 실리태번을 종료한 뒤**, 자기 환경에 맞는 아래 명령 하나를 한 번 실행하세요. 확장 업데이트만으로는 이미 적용된 옛 패치가 없어지지 않습니다. 이번 변경으로 **위브키트 서버 플러그인을 다시 설치하거나 업데이트할 필요는 없습니다.**
 
-```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/1d565b135f352e6416b6fdac6e7995a75058b64d.tar.gz --archive-only
+아래 명령은 npm을 거치지 않고 고정된 버전의 정리 도구를 직접 실행합니다. `npx`에서 `EALLOWREMOTE` 오류가 난 경우에도 npm 설정을 바꾸지 않고 사용할 수 있습니다.
+
+#### Android · Termux
+
+Termux 앱에 아래 전체를 복사해 붙여 넣으세요. 기본 설치 경로인 `$HOME/SillyTavern`을 기준으로 합니다. 다른 위치에 설치했다면 마지막 `node` 명령의 경로를 바꾸세요.
+
+```bash
+(
+  set -e
+  archive_fix_dir="$(mktemp -d)"
+  trap 'rm -rf "$archive_fix_dir"' EXIT
+
+  curl -fL "https://raw.githubusercontent.com/chatsi-svg/-weave-kit/1d565b135f352e6416b6fdac6e7995a75058b64d/archive-compat.mjs" \
+    -o "$archive_fix_dir/fix.mjs"
+
+  printf '\nconfigureArchive(process.argv[2]);\n' >> "$archive_fix_dir/fix.mjs"
+  node "$archive_fix_dir/fix.mjs" "$HOME/SillyTavern"
+)
 ```
 
-Windows PowerShell에서는 `npx` 대신 `npx.cmd`를 사용하세요. 이 명령은 **아카이브의 기존 위브키트 연동 패치만** 정리합니다. 캐시트·슬롯·채팅·로어북 데이터, 다른 확장 연동 및 저장 플러그인은 수정하지 않습니다. 원본은 실리태번 폴더의 `.weave-kit-archive-backups/`에 백업하며, 패치 외의 개인 수정은 보존합니다. 알려진 패치와 다르게 수정된 파일은 임의로 덮어쓰지 않고 중단합니다.
+#### Windows · PowerShell
 
-정리가 완료되면 평소 방법으로 아카이브 로어 확장과 서버 플러그인을 업데이트하고 서버를 재시작하세요. 이미 정식 연동 버전이면 아카이브 파일은 그대로 둡니다. 새 설치기의 기존 `--remove-archive` 옵션도 정식 연동 코드를 제거하지 않습니다.
+**`server.js`가 있는 SillyTavern 폴더**를 탐색기로 열고, 주소창에 `powershell`을 입력한 뒤 Enter를 누르세요. 열린 PowerShell 창에 아래 전체를 복사해 붙여 넣으세요.
+
+```powershell
+if (!(Test-Path ".\server.js")) {
+    throw "SillyTavern 폴더에서 실행해 주세요."
+}
+
+$archiveFix = Join-Path $env:TEMP ("archive-fix-" + [guid]::NewGuid() + ".mjs")
+
+try {
+    Invoke-WebRequest -UseBasicParsing `
+        -Uri "https://raw.githubusercontent.com/chatsi-svg/-weave-kit/1d565b135f352e6416b6fdac6e7995a75058b64d/archive-compat.mjs" `
+        -OutFile $archiveFix -ErrorAction Stop
+
+    Add-Content -LiteralPath $archiveFix -Encoding UTF8 `
+        -Value "`nconfigureArchive(process.argv[2]);" -ErrorAction Stop
+
+    node "$archiveFix" "$((Get-Location).Path)"
+    if ($LASTEXITCODE -ne 0) {
+        throw "정리에 실패했습니다. 출력된 오류를 확인해 주세요."
+    }
+}
+finally {
+    Remove-Item -LiteralPath $archiveFix -ErrorAction SilentlyContinue
+}
+```
+
+두 명령 모두 **아카이브의 기존 위브키트 연동 패치만** 정리합니다. 캐시트·슬롯·채팅·로어북 데이터, 다른 확장 연동 및 저장 플러그인은 수정하지 않습니다. 원본은 실리태번 폴더의 `.weave-kit-archive-backups/`에 백업하며, 패치 외의 개인 수정은 보존합니다. 알려진 패치와 다르게 수정된 파일은 임의로 덮어쓰지 않고 중단합니다.
+
+**“기존 위브키트 연동 패치만 정리했습니다”가 나오면 → 아카이브 로어 확장·서버 플러그인 업데이트 → 실리태번 재시작 → 브라우저 새로고침** 순서로 진행하세요. 업데이트와 재시작에는 각자 평소 사용하는 방법을 쓰면 됩니다. 오류가 나오면 정리가 완료되지 않은 것이므로 오류 내용을 확인하세요.
+
+이미 정식 연동 버전이면 “정식 위브키트 연동을 사용합니다”라는 안내와 함께 아카이브 파일을 그대로 둡니다. 새 설치기의 기존 `--remove-archive` 옵션도 정식 연동 코드를 제거하지 않습니다.
 
 ## 백업을 다른 서버로 옮기려면
 
