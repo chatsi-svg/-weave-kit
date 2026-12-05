@@ -85,38 +85,54 @@ toastSwitch.onclick=()=>{api.setNotices(!api.noticesEnabled());syncToastSwitch()
 syncToastSwitch();
 const toggle=q('[data-act=enable]');toggle.onclick=()=>{api.setEnabled(!api.enabled());render()};function render(){const on=api.enabled();toggle.querySelector('.wk-switch-text').textContent=on?'ON':'OFF';toggle.setAttribute('aria-checked',String(on));toggle.title=on?'위브키트 사용 끄기':'위브키트 사용 켜기';resetTranslation();clearTransfer();const s=slots[index];q('#slots').replaceChildren(new Option('슬롯 미연결'),...slots.map(x=>new Option(x.title)));q('#slots').selectedIndex=index+1;q('#binding').textContent='채팅방 · '+here.chat+'　｜　'+(s?(api.compatible()?'적용 슬롯 · ':(api.enabled()?'Outlet 대기 · ':'사용 꺼짐 · '))+s.title:'원본 보기');q('#sheet').value=s?.fields[field]??api.cardFields[field];q('#sheet').readOnly=!s;refreshCardTokens();translate.disabled=!s?.fields[field];Array.from(q('#slot-actions').children).forEach((b,i)=>b.disabled=!!api.storageError||(!s&&i!==0&&!b.dataset.import));q('[data-act=expand]').disabled=!s;q('[data-act=reroll]').disabled=!s;q('#groups').replaceChildren();s?.groups.forEach((g,i)=>{const wrap=el('div'),row=el('div'),name=categories[i];wrap.className='group';row.className='row';wrap.append(row);const fold=btn(row,'',name+' 접기/펼치기',()=>{opened[i]=!opened[i];render()},'fold');fold.setAttribute('aria-expanded',opened[i]);const dot=el('span');dot.textContent='●';dot.style.color=!g.enabled?'#939393':g.mode?'#85b893':'#82aee7';fold.append(opened[i]?'▾　':'▸　',dot,'　'+name);const refreshCount=tokenLabel(fold,name,g);
 ['상시','키워드'].forEach((label,m)=>btn(row,label,label+' 주입',()=>{g.mode=m;if(m)opened[i]=true;render();saved()},'mode').setAttribute('aria-pressed',g.mode===m));const check=el('input');check.type='checkbox';check.checked=g.enabled;check.title=name+' 활성화';check.setAttribute('aria-label',check.title);check.onchange=()=>{g.enabled=check.checked;render();saved()};row.append(check);if(opened[i]){const detail=el('div');detail.className='details';const area=el('textarea');area.placeholder=name+' 내용 입력';area.setAttribute('aria-label',area.placeholder);area.value=g.text;wireDrop(area,i);area.oninput=()=>{g.text=area.value;refreshCount();saved()};detail.append(area);if(g.mode){const keys=el('input');keys.placeholder='키워드 입력 · 비워 두면 Archive Lore 검색 대상';keys.setAttribute('aria-label',keys.placeholder);keys.value=g.keys;keys.oninput=()=>{g.keys=keys.value;saved()};detail.append(keys)}wrap.append(detail)}q('#groups').append(wrap)})}
-for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{root.dataset.tab=b.dataset.tab;tabs()};function tabs(){root.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===(root.dataset.tab||'card')))}tabs();
+for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{root.dataset.tab=b.dataset.tab;tabs()};function tabs(){if(root.dataset.tab==='notes')clearTransfer();root.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===(root.dataset.tab||'card')))}tabs();
 q('[data-act=reroll]').onclick=()=>manage('초기화');q('[data-act=expand]').onclick=()=>{const area=el('textarea');area.className='wk-expanded-sheet';area.value=slots[index].fields[field];area.setAttribute('aria-label',names[field]);modal('확대 편집 · '+names[field],area,()=>slots[index].fields[field]=area.value)};
 q('[data-act=backup]').onclick=async()=>{try{await flush();const blob=await api.backup(),link=el('a');link.href=URL.createObjectURL(blob);link.download='weave-kit-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}catch(e){api.showError(e.message)}};
 const sheet=q('#sheet'),tray=q('#transfer'),undoLine=q('#undo-line');
-let range=null,lastMove=null;
-function clearTransfer(){q('#place').hidden=true;range=null;tray.hidden=true;undoLine.hidden=true;lastMove=null}
-function selection(){
- const start=sheet.selectionStart,end=sheet.selectionEnd;
- if(sheet.readOnly||document.activeElement!==sheet)return;
- if(end<=start||!sheet.value.slice(start,end).trim()){range=null;tray.hidden=true;return}
- if(!range||range.start!==start||range.end!==end)q('#place').hidden=true; range={start,end,source:sheet.value,slot:slots[index],field};
- tray.hidden=false;
+let range=null,lastMove=null,selectionTimer=null,selecting=false,transferPressed=false;
+function clearTransfer(){
+ clearTimeout(selectionTimer);selectionTimer=null;range=null;selecting=false;transferPressed=false;tray.hidden=true;undoLine.hidden=true;lastMove=null;
 }
-for(const event of ['select','keyup','pointerup','selectionchange'])sheet.addEventListener(event,selection);
-const listeners=new AbortController();document.addEventListener('selectionchange',selection,{signal:listeners.signal});
+function selection(){
+ if(transferPressed||sheet.readOnly||document.activeElement!==sheet||!slots[index])return;
+ const start=sheet.selectionStart,end=sheet.selectionEnd;
+ clearTimeout(selectionTimer);
+ if(end<=start||!sheet.value.slice(start,end).trim()){range=null;tray.hidden=true;return}
+ range={start,end,source:sheet.value,slot:slots[index],field};
+ if(selecting)return;
+ selectionTimer=setTimeout(()=>{if(range&&!transferPressed&&!selecting)tray.hidden=false},180);
+}
+const listeners=new AbortController(),signal=listeners.signal;
+sheet.addEventListener('pointerdown',()=>{transferPressed=false;selecting=true;clearTimeout(selectionTimer);tray.hidden=true},{signal});
+function endSelection(){if(!selecting)return;selecting=false;selection()}
+document.addEventListener('pointerup',endSelection,{signal});
+document.addEventListener('pointercancel',endSelection,{signal});
+for(const event of ['select','keyup','pointerup','selectionchange'])sheet.addEventListener(event,selection,{signal});
+document.addEventListener('selectionchange',selection,{signal});
 function relocate(source,start,end,destination,at){
- return {left:source.slice(0,start)+source.slice(end),right:destination.slice(0,at)+source.slice(start,end)+destination.slice(at)};
+ const part=source.slice(start,end);
+ const prefix=destination.replace(/[\r\n]+$/,'');
+ return {left:source.slice(0,start)+source.slice(end),right:at===undefined?(prefix?prefix+'\n'+part:part):destination.slice(0,at)+part+destination.slice(at)};
 }
 function move(r,i,before,at){
- const s=slots[index];if(!s||r.slot!==s||r.field!==field||r.source!==s.fields[field]||s.groups[i].text!==before)return;
+ const s=slots[index];
+ if(!r||!s||r.slot!==s||r.field!==field||r.source!==s.fields[field]||s.groups[i].text!==before){clearTransfer();api.showError('선택 내용이 변경되었습니다. 다시 선택해 주세요.');return}
  const g=s.groups[i],next=relocate(r.source,r.start,r.end,before,at);
+ sheet.blur();sheet.setSelectionRange(r.start,r.start);
  s.fields[field]=next.left;g.text=next.right;opened[i]=true;
  render();lastMove={s,field,g,before,source:r.source,next};undoLine.hidden=false;
  undoLine.querySelector('span').textContent=categories[i]+' 항목으로 옮겼어요.';saved();
 }
-categories.forEach((name,i)=>btn(q('#targets'),name,name+'으로 옮기기',()=>{
- const r=range;if(!r)return;
- const before=r.slot.groups[i].text,area=q('#place-at');
- q('#place').hidden=false;q('#place-label').textContent=name+' · 넣을 위치 선택';area.value=before;area.placeholder='빈 항목의 처음에 붙여넣기';
- area.focus();area.setSelectionRange(before.length,before.length);
- q('#place-ok').onclick=()=>move(r,i,before,area.selectionStart);}));
-q('#dismiss-move').onclick=clearTransfer;
+categories.forEach((name,i)=>{
+ const b=btn(q('#targets'),name,name+'으로 옮기기',()=>{
+  const r=range;if(!r){transferPressed=false;return}
+  move(r,i,r.slot.groups[i].text);
+ });
+ b.type='button';
+ b.addEventListener('pointerdown',e=>{if(range){transferPressed=true;clearTimeout(selectionTimer);e.preventDefault()}},{signal});
+ b.addEventListener('pointercancel',()=>{transferPressed=false},{signal});
+});
+document.addEventListener('pointerdown',e=>{if(!sheet.contains(e.target)&&!tray.contains(e.target)&&!tray.hidden){clearTimeout(selectionTimer);range=null;tray.hidden=true;transferPressed=false}},{signal});
 q('#mobile-translate').onclick=()=>{q('button[data-tab=card]').click();translate.click()};
 new MutationObserver(()=>{const b=q('#mobile-translate');b.disabled=translate.disabled;b.title=b.ariaLabel=translate.title;b.setAttribute('aria-pressed',translate.getAttribute('aria-pressed'))}).observe(translate,{attributes:true});
 let dragging=null;
@@ -169,4 +185,4 @@ const bring=btn(q('#slot-actions'),'','캐릭터 / 슬롯 불러오기',async()=
  modal('캐릭터 / 슬롯 불러오기',box,()=>{const copy=structuredClone(sources[character.selectedIndex].slots[slot.selectedIndex]);copy.id=uid();copy.title+=' (복사본)';slots.push(copy);index=slots.length-1})
  }catch(e){api.showError(e.message)}
 });bring.innerHTML='<i class="fa-solid fa-file-import"></i>';bring.dataset.import='true';
-if(api.storageError){q('#saved').textContent=api.storageError+' · 원본 보기만 가능';toggle.disabled=true;q('[data-act=backup]').disabled=true}render();return {flush,dispose(){clearTimeout(cardTimer);cardRevision++;listeners.abort();clearTimeout(timer);viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit)}}}
+if(api.storageError){q('#saved').textContent=api.storageError+' · 원본 보기만 가능';toggle.disabled=true;q('[data-act=backup]').disabled=true}render();return {flush,dispose(){clearTimeout(selectionTimer);clearTimeout(cardTimer);cardRevision++;listeners.abort();clearTimeout(timer);viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit)}}}
