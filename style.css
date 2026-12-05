@@ -186,3 +186,8 @@
 #wk.wk-sheet-expanded .cardpane>.row h3{flex:1;min-width:0}
 #wk.wk-sheet-expanded .sheetbar button[data-act=expand]{display:none}
 #wk textarea{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default}
+
+#wk :is(#translate,#mobile-translate)[data-translation-state=loading]{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--ink);background:var(--control);border:1px solid var(--soft);border-radius:7px;padding:4px 7px;white-space:nowrap}
+#wk :is(#translate,#mobile-translate)[data-translation-state=active]{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:var(--bg);background:var(--ink);border:1px solid var(--ink);border-radius:7px;padding:4px 7px;white-space:nowrap}
+#wk .wk-translation-label{font-size:.78em;line-height:1.2}
+#wk .mobile-card-tab{min-width:0}

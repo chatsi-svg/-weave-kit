@@ -8,11 +8,14 @@ let slots=state.slots,index=slots.findIndex(s=>s.id===state.bindings[here.chat])
 async function flush(){clearTimeout(timer);if(!dirty)return inFlight;dirty=false;const n=serial;const p=api.save(state);inFlight=p;try{await p;if(n===serial)q('#saved').textContent='저장됨'}catch(e){dirty=true;q('#saved').textContent=e.message;throw e}}
 function saved(){if(slots[index])state.bindings[here.chat]=slots[index].id;else delete state.bindings[here.chat];dirty=true;serial++;q('#saved').textContent='저장 중…';clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>api.showError(e.message)),350)}
 const translate=q('#translate');
-let translationOn=false,translationRevision=0,cardTranslation=null;
+let translationOn=false,translationRevision=0,cardTranslation=null,translationLoading=false,translationProgress='';
 const translatedCache=new Map();
 function syncTranslationButton(){
  for(const button of [translate,q('#mobile-translate')]){
-  button.title=button.ariaLabel=translationOn?'원문 보기':'한국어 번역 보기';
+  button.title=button.ariaLabel=translationLoading?'번역 중 · 취소하려면 누르세요':translationOn?'원문 보기':'한국어 번역 보기';
+  button.dataset.translationState=translationLoading?'loading':translationOn?'active':'idle';
+  button.setAttribute('aria-busy',String(translationLoading));
+  button.innerHTML=translationLoading?'<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i><span class="wk-translation-label">번역 중'+(translationProgress?' '+translationProgress:'')+'</span>':translationOn?'<i class="fa-solid fa-language" aria-hidden="true"></i><span class="wk-translation-label">번역 ON</span>':'<i class="fa-solid fa-language" aria-hidden="true"></i>';
   button.setAttribute('aria-pressed',String(translationOn));
   button.disabled=!slots[index]||(!translationOn&&!([slots[index].fields[field],...slots[index].groups.map(g=>g.text)].some(Boolean)));
  }
@@ -21,9 +24,14 @@ async function translateText(source){
  if(!source)return '';
  if(!translatedCache.has(source)){
   const task=(async()=>{
-   const r=await fetch('/api/translate/google',{method:'POST',headers:SillyTavern.getContext().getRequestHeaders(),body:JSON.stringify({text:source,lang:'ko'})});
-   if(!r.ok)throw Error('구글 번역 요청 실패');
-   return await r.text();
+   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);
+   try{
+    const r=await fetch('/api/translate/google',{method:'POST',headers:SillyTavern.getContext().getRequestHeaders(),body:JSON.stringify({text:source,lang:'ko'}),signal:controller.signal});
+    if(!r.ok)throw Error('구글 번역 요청 실패 (HTTP '+r.status+')');
+    const result=await r.text();
+    if(!result.trim())throw Error('구글 번역 응답이 비어 있습니다.');
+    return result;
+   }finally{clearTimeout(timeout)}
   })();
   translatedCache.set(source,task);
   task.catch(()=>{if(translatedCache.get(source)===task)translatedCache.delete(source)});
@@ -42,15 +50,47 @@ function sentenceUnits(source){
  }
  return units;
 }
-async function mappedTranslation(source){
- const units=sentenceUnits(source),parts=[];
- for(let i=0;i<units.length;i+=4){
-  const batch=await Promise.all(units.slice(i,i+4).map(async unit=>{
-   const text=unit.text,body=text.trim();
-   if(!body)return text;
-   return text.slice(0,text.indexOf(body))+String(await translateText(body)).trim()+text.slice(text.indexOf(body)+body.length);
-  }));
-  parts.push(...batch);
+async function mappedTranslation(source,onProgress,active){
+ const units=sentenceUnits(source),parts=units.map(u=>u.text);
+ // Translate many complete sentences in one request using stable separators.
+ // If the provider changes the separators, fall back to individual sentences.
+ const work=units.map((unit,i)=>({unit,i})).filter(({unit})=>unit.text.trim());
+ let done=0;
+ onProgress(done,work.length);
+ for(let start=0;start<work.length;){
+  if(!active())throw Error('번역 취소');
+  const batch=[];let size=0;
+  while(start<work.length&&batch.length<24){
+   const item=work[start],n=item.unit.text.length+40;
+   if(batch.length&&size+n>3000)break;
+   batch.push(item);size+=n;start++;
+  }
+  const marker='ZXQWVK'+start+'N';
+  const separator=i=>marker+i+'QXZ';
+  const bodies=batch.map(x=>x.unit.text.trim());
+  let values;
+  if(batch.length>1){
+   const combined=bodies.map((body,i)=>separator(i)+' '+body).join('\n');
+   const translated=await translateText(combined);
+   const matches=Array.from(translated.matchAll(new RegExp(marker+'(\\d+)QXZ','g')));
+   if(matches.length===batch.length&&matches.every((match,i)=>Number(match[1])===i)){
+    values=matches.map((match,i)=>translated.slice(match.index+match[0].length,matches[i+1]?.index??translated.length).trim());
+    if(values.some(v=>!v))values=undefined;
+   }
+  }
+  if(!values){
+   values=[];
+   for(let i=0;i<bodies.length;i+=4){
+    if(!active())throw Error('번역 취소');
+    values.push(...await Promise.all(bodies.slice(i,i+4).map(translateText)));
+   }
+  }
+  if(!active())throw Error('번역 취소');
+  batch.forEach(({unit,i},j)=>{
+   const text=unit.text,body=text.trim(),at=text.indexOf(body);
+   parts[i]=text.slice(0,at)+String(values[j]).trim()+text.slice(at+body.length);
+  });
+  done+=batch.length;onProgress(done,work.length);
  }
  let offset=0;
  const map=units.map((unit,i)=>{const text=normalizeLines(parts[i]),start=offset;offset+=text.length;return {...unit,displayStart:start,displayEnd:offset}});
@@ -62,7 +102,7 @@ function mapSelection(mapping,start,end){
  return {start:selected[0].start,end:selected[selected.length-1].end,displayStart:selected[0].displayStart,displayEnd:selected[selected.length-1].displayEnd};
 }
 async function refreshTranslation(){
- const revision=++translationRevision,slot=slots[index],key=field;cardTranslation=null;
+ const revision=++translationRevision,slot=slots[index],key=field;cardTranslation=null;translationLoading=!!(translationOn&&slot);translationProgress='';
  syncTranslationButton();
  if(!translationOn||!slot)return;
  const items=[{area:q('#sheet'),source:slot.fields[key],current:()=>slot.fields[key],card:true},...Array.from(root.querySelectorAll('textarea[data-wk-group]')).map(area=>{
@@ -73,14 +113,22 @@ async function refreshTranslation(){
  for(const {area,card} of items)area.readOnly=!card;
  const results=await Promise.allSettled(items.map(async({area,source,current,card})=>{
   if(card){
-   const mapping=await mappedTranslation(source);
+   const mapping=await mappedTranslation(source,(done,total)=>{if(active()){translationProgress=total?done+'/'+total:'';syncTranslationButton()}},active);
    if(active()&&area.isConnected&&current()===source){cardTranslation=mapping;area.value=mapping.display;clearTransfer()}
   }else{
    const translated=await translateText(source);
    if(active()&&area.isConnected&&current()===source)area.value=translated;
   }
  }));
- if(active()&&results.some(r=>r.status==='rejected'))api.showError('일부 구글 번역 요청에 실패했습니다. 원문을 표시합니다.');
+ if(!active())return;
+ translationLoading=false;translationProgress='';
+ if(results.some(r=>r.status==='rejected')){
+  const failed=results.find(r=>r.status==='rejected');
+  translationOn=false;render();
+  api.showError('번역 실패: '+(failed.reason?.name==='AbortError'?'요청 시간 초과':failed.reason?.message||'구글 번역 응답 오류'));
+  return;
+ }
+ syncTranslationButton();
 }
 translate.onclick=()=>{
  if(!slots[index])return;
