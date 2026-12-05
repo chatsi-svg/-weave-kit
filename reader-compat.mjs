@@ -20,7 +20,7 @@ function directories(dir){
 }
 export function configureReaders(root,remove=false){
  const parents=[path.join(root,'public/scripts/extensions/third-party'),...directories(path.join(root,'data')).map(d=>path.join(d,'extensions'))];
- const seen=new Set();
+ const seen=new Set(),detected=new Set();
  for(const parent of parents)for(const folder of directories(parent)){
   const dir=fs.realpathSync(folder);
   if(seen.has(dir))continue;
@@ -31,6 +31,8 @@ export function configureReaders(root,remove=false){
   const files=info.homePage==='https://github.com/chatsi-svg/Scenelog'
    ?[['src/ui/forms/bind.js',sceneSheet],['src/ui/forms/character.js',sceneLore]]
    :info.homePage==='https://github.com/bongbong11/CHAT_CLOSET'?[['host.js',closet]]:[];
+  if(!files.length)continue;
+  detected.add(info.homePage);
   const plan=[];
   for(const [name,rules] of files){
    const file=path.join(dir,name),original=fs.readFileSync(file,'utf8');
@@ -46,6 +48,10 @@ export function configureReaders(root,remove=false){
   for(const {file,next} of plan){
    const temp=file+'.weave-kit.tmp';fs.writeFileSync(temp,next,{flag:'wx'});fs.renameSync(temp,file);
   }
-  if(files.length)console.log(info.display_name+(remove?' 위브키트 연동 해제':' 캐시트·로어북 읽기 연동 완료'));
+  console.log(info.display_name+': '+(remove?(plan.length?'위브키트 연동 해제 완료':'이미 연동 해제됨'):(plan.length?'캐시트·로어북 읽기 연동 완료':'이미 연동 완료됨')));
+ }
+ if(!remove){
+  if(!detected.has('https://github.com/chatsi-svg/Scenelog'))console.log('씬로그: 설치되지 않아 건너뜀');
+  if(!detected.has('https://github.com/bongbong11/CHAT_CLOSET'))console.log('끼끼의상실: 설치되지 않아 건너뜀');
  }
 }

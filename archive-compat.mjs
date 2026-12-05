@@ -108,6 +108,7 @@ export function configureArchive(root){
   console.log('Archive Lore의 기존 위브키트 연동 패치만 정리했습니다. 백업: '+backupDir);
  }
  if(outdated)console.log('아카이브 로어 확장과 서버 플러그인을 최신 버전(서버 0.3.27 이상)으로 업데이트한 뒤 서버를 재시작하세요. 새 연동 패치는 추가하지 않습니다.');
- else if(native)console.log('Archive Lore 정식 위브키트 연동을 사용합니다. 아카이브 파일은 수정하지 않았습니다.');
+ else if(native)console.log('Archive Lore: 이미 정식 위브키트 연동을 사용합니다. 아카이브 파일은 수정하지 않았습니다.');
+ else console.log('Archive Lore: 설치되지 않았거나 지원 파일을 찾지 못해 건너뜀');
  return {cleaned:changes.size,native,outdated,backupDir};
 }

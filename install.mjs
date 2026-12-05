@@ -23,6 +23,7 @@ const start=script.indexOf('export function getCharacterCardFieldsLazy('),end=sc
 if(start<0||end<0)throw Error('지원하지 않는 캐시트 처리 버전');
 let fn=script.slice(start,end);
 const marker='/* Weave Kit read-only prompt view */';
+const cardAlready=fn.includes(marker);
 if(!fn.includes(marker)){
  const anchor='const character = characters[currentChid];';
  const expected=[anchor,'chat_metadata.system_prompt ||','chat_metadata.scenario ||','chat_metadata.mes_example ||'];
@@ -34,6 +35,7 @@ if(!fn.includes(marker)){
  for(const k of ['system_prompt','scenario','mes_example'])fn=fn.replace('chat_metadata.'+k+' ||','(!slot && chat_metadata.'+k+') ||');
  script=script.slice(0,start)+fn+script.slice(end);
 }
+console.log(cardAlready?'캐시트 연동: 이미 적용됨':'캐시트 연동: 새로 적용');
 // Retain ST's slash-command diagnostics and fallback when the extension is off.
 const worldFile=path.join(root,'public/scripts/world-info.js');
 if(fs.existsSync(worldFile)){
@@ -59,8 +61,9 @@ if(fs.existsSync(worldFile)){
  }
  if(next!==original){
   const temp=worldFile+'.weave-kit.tmp';fs.writeFileSync(temp,next,{flag:'wx'});fs.renameSync(temp,worldFile);
- }
-}
+  console.log('World Info 연동: 적용 완료');
+ }else console.log('World Info 연동: 이미 적용됨');
+}else throw Error('World Info 파일을 찾지 못했습니다.');
 const publicExtensions=path.join(root,'public/scripts/extensions/third-party');
 const inExtensionDir=path.dirname(src)===publicExtensions || path.basename(path.dirname(src))==='extensions';
 if(!inExtensionDir&&!process.argv.includes('--plugin-only')){
@@ -71,7 +74,21 @@ if(!inExtensionDir&&!process.argv.includes('--plugin-only')){
  }
 }
 const plugin='plugins/weave-kit';
-fs.cpSync(path.join(src,plugin),path.join(root,plugin),{recursive:true});
+const pluginSrc=path.join(src,plugin),pluginDest=path.join(root,plugin);
+const existed=fs.existsSync(pluginDest);
+function sameFiles(from,to){
+ return fs.readdirSync(from,{withFileTypes:true}).every(e=>{
+  const a=path.join(from,e.name),b=path.join(to,e.name);
+  if(!fs.existsSync(b))return false;
+  if(e.isDirectory())return fs.statSync(b).isDirectory()&&sameFiles(a,b);
+  return fs.statSync(b).isFile()&&fs.readFileSync(a).equals(fs.readFileSync(b));
+ });
+}
+if(existed&&sameFiles(pluginSrc,pluginDest))console.log('위브키트 서버 플러그인: 이미 최신 상태');
+else{
+ fs.cpSync(pluginSrc,pluginDest,{recursive:true});
+ console.log(existed?'위브키트 서버 플러그인: 업데이트 완료':'위브키트 서버 플러그인: 설치 완료');
+}
 if(script!==fs.readFileSync(file,'utf8')){
  const temp=file+'.weave-kit.tmp';fs.writeFileSync(temp,script,{flag:'wx'});fs.renameSync(temp,file);
 }
