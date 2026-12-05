@@ -8,14 +8,48 @@ let slots=state.slots,index=slots.findIndex(s=>s.id===state.bindings[here.chat])
 async function flush(){clearTimeout(timer);if(!dirty)return inFlight;dirty=false;const n=serial;const p=api.save(state);inFlight=p;try{await p;if(n===serial)q('#saved').textContent='저장됨'}catch(e){dirty=true;q('#saved').textContent=e.message;throw e}}
 function saved(){if(slots[index])state.bindings[here.chat]=slots[index].id;else delete state.bindings[here.chat];dirty=true;serial++;q('#saved').textContent='저장 중…';clearTimeout(timer);timer=setTimeout(()=>flush().catch(e=>api.showError(e.message)),350)}
 const translate=q('#translate');
-function resetTranslation(){q('#sheet').readOnly=false;translate.title=translate.ariaLabel='한국어 번역 보기';translate.setAttribute('aria-pressed','false')}
-translate.onclick=async()=>{
- const area=q('#sheet'),source=slots[index]?.fields[field]??'';
- if(area.readOnly){area.value=source;resetTranslation();return}
- const old=slots[index],key=field;
- let result;try{const r=await fetch('/api/translate/google',{method:'POST',headers:SillyTavern.getContext().getRequestHeaders(),body:JSON.stringify({text:source,lang:'ko'})});if(!r.ok)throw Error();result=await r.text()}catch{api.showError('구글 번역 요청 실패');return}
- if(!root.isConnected||old!==slots[index]||key!==field||source!==old.fields[key])return;
- clearTransfer();area.readOnly=true;area.value=result;translate.title=translate.ariaLabel='원문 보기';translate.setAttribute('aria-pressed','true')
+let translationOn=false,translationRevision=0;
+const translatedCache=new Map();
+function syncTranslationButton(){
+ for(const button of [translate,q('#mobile-translate')]){
+  button.title=button.ariaLabel=translationOn?'원문 보기':'한국어 번역 보기';
+  button.setAttribute('aria-pressed',String(translationOn));
+  button.disabled=!slots[index]||(!translationOn&&!([slots[index].fields[field],...slots[index].groups.map(g=>g.text)].some(Boolean)));
+ }
+}
+async function translateText(source){
+ if(!source)return '';
+ if(!translatedCache.has(source)){
+  const task=(async()=>{
+   const r=await fetch('/api/translate/google',{method:'POST',headers:SillyTavern.getContext().getRequestHeaders(),body:JSON.stringify({text:source,lang:'ko'})});
+   if(!r.ok)throw Error('구글 번역 요청 실패');
+   return await r.text();
+  })();
+  translatedCache.set(source,task);
+  task.catch(()=>{if(translatedCache.get(source)===task)translatedCache.delete(source)});
+ }
+ return translatedCache.get(source);
+}
+async function refreshTranslation(){
+ const revision=++translationRevision,slot=slots[index],key=field;
+ syncTranslationButton();
+ if(!translationOn||!slot)return;
+ const items=[{area:q('#sheet'),source:slot.fields[key],current:()=>slot.fields[key]},...Array.from(root.querySelectorAll('textarea[data-wk-group]')).map(area=>{
+  const group=slot.groups[Number(area.dataset.wkGroup)];
+  return {area,source:group.text,current:()=>group.text};
+ })];
+ const active=()=>translationOn&&revision===translationRevision&&root.isConnected&&slots[index]===slot&&field===key;
+ for(const {area} of items)area.readOnly=true;
+ const results=await Promise.allSettled(items.map(async({area,source,current})=>{
+  const translated=await translateText(source);
+  if(active()&&area.isConnected&&current()===source)area.value=translated;
+ }));
+ if(active()&&results.some(r=>r.status==='rejected'))api.showError('일부 구글 번역 요청에 실패했습니다. 원문을 표시합니다.');
+}
+translate.onclick=()=>{
+ if(!slots[index])return;
+ translationOn=!translationOn;
+ render();
 };
 function btn(host,label,title,action,cls=''){const b=el('button');b.textContent=label;b.title=title;b.setAttribute('aria-label',title);b.className=cls;b.onclick=action;host.append(b);return b}
 function modal(title,node,commit){const d=q('dialog');d.querySelector('h3').textContent=title;q('#detail').replaceChildren(node);d.returnValue='';d.onclose=()=>{if(d.returnValue==='ok'&&commit){commit();render();saved()}};d.showModal()}
@@ -30,7 +64,7 @@ tools.forEach(([fallback,title],i)=>{
  const icon=el('i');icon.setAttribute('data-lucide',mobileSymbols[i]);icon.setAttribute('aria-hidden','true');b.replaceChildren(icon);
 });
 const iconMap={plus:'plus',pencil:'pen',copy:'clone','trash-2':'trash',languages:'language',download:'download','sliders-horizontal':'sliders'};
-root.querySelectorAll('[data-lucide]').forEach(i=>i.className='fa-solid fa-'+iconMap[i.dataset.lucide]); names.forEach(name=>q('#field').add(new Option(name)));q('#field').onchange=e=>{field=e.target.selectedIndex;render()};q('#slots').onchange=e=>{index=e.target.selectedIndex-1;render();saved()};q('#sheet').oninput=e=>{slots[index].fields[field]=e.target.value;refreshCardTokens();saved()};
+root.querySelectorAll('[data-lucide]').forEach(i=>i.className='fa-solid fa-'+iconMap[i.dataset.lucide]); names.forEach(name=>q('#field').add(new Option(name)));q('#field').onchange=e=>{field=e.target.selectedIndex;render()};q('#slots').onchange=e=>{index=e.target.selectedIndex-1;render();saved()};q('#sheet').oninput=e=>{if(translationOn||!slots[index])return;slots[index].fields[field]=e.target.value;refreshCardTokens();syncTranslationButton();saved()};
 let cardTimer,cardRevision=0;
 const countCache=new Map();
 function refreshCardTokens(){
@@ -83,10 +117,17 @@ function syncToastSwitch(){
 }
 toastSwitch.onclick=()=>{api.setNotices(!api.noticesEnabled());syncToastSwitch()};
 syncToastSwitch();
-const toggle=q('[data-act=enable]');toggle.onclick=()=>{api.setEnabled(!api.enabled());render()};function render(){const on=api.enabled();toggle.querySelector('.wk-switch-text').textContent=on?'ON':'OFF';toggle.setAttribute('aria-checked',String(on));toggle.title=on?'위브키트 사용 끄기':'위브키트 사용 켜기';resetTranslation();clearTransfer();const s=slots[index];q('#slots').replaceChildren(new Option('슬롯 미연결'),...slots.map(x=>new Option(x.title)));q('#slots').selectedIndex=index+1;q('#binding').textContent='채팅방 · '+here.chat+'　｜　'+(s?(api.compatible()?'적용 슬롯 · ':(api.enabled()?'Outlet 대기 · ':'사용 꺼짐 · '))+s.title:'원본 보기');q('#sheet').value=s?.fields[field]??api.cardFields[field];q('#sheet').readOnly=!s;refreshCardTokens();translate.disabled=!s?.fields[field];Array.from(q('#slot-actions').children).forEach((b,i)=>b.disabled=!!api.storageError||(!s&&i!==0&&!b.dataset.import));q('[data-act=expand]').disabled=!s;q('[data-act=reroll]').disabled=!s;q('#groups').replaceChildren();s?.groups.forEach((g,i)=>{const wrap=el('div'),row=el('div'),name=categories[i];wrap.className='group';row.className='row';wrap.append(row);const fold=btn(row,'',name+' 접기/펼치기',()=>{opened[i]=!opened[i];render()},'fold');fold.setAttribute('aria-expanded',opened[i]);const dot=el('span');dot.textContent='●';dot.style.color=!g.enabled?'#939393':g.mode?'#85b893':'#82aee7';fold.append(opened[i]?'▾　':'▸　',dot,'　'+name);const refreshCount=tokenLabel(fold,name,g);
-['상시','키워드'].forEach((label,m)=>btn(row,label,label+' 주입',()=>{g.mode=m;if(m)opened[i]=true;render();saved()},'mode').setAttribute('aria-pressed',g.mode===m));const check=el('input');check.type='checkbox';check.checked=g.enabled;check.title=name+' 활성화';check.setAttribute('aria-label',check.title);check.onchange=()=>{g.enabled=check.checked;render();saved()};row.append(check);if(opened[i]){const detail=el('div');detail.className='details';const area=el('textarea');area.placeholder=name+' 내용 입력';area.setAttribute('aria-label',area.placeholder);area.value=g.text;wireDrop(area,i);area.oninput=()=>{g.text=area.value;refreshCount();saved()};detail.append(area);if(g.mode){const keys=el('input');keys.placeholder='키워드 입력 · 비워 두면 Archive Lore 검색 대상';keys.setAttribute('aria-label',keys.placeholder);keys.value=g.keys;keys.oninput=()=>{g.keys=keys.value;saved()};detail.append(keys)}wrap.append(detail)}q('#groups').append(wrap)})}
+const toggle=q('[data-act=enable]');toggle.onclick=()=>{api.setEnabled(!api.enabled());render()};function render(){const on=api.enabled();toggle.querySelector('.wk-switch-text').textContent=on?'ON':'OFF';toggle.setAttribute('aria-checked',String(on));toggle.title=on?'위브키트 사용 끄기':'위브키트 사용 켜기';clearTransfer();const s=slots[index];q('#slots').replaceChildren(new Option('슬롯 미연결'),...slots.map(x=>new Option(x.title)));q('#slots').selectedIndex=index+1;q('#binding').textContent='채팅방 · '+here.chat+'　｜　'+(s?(api.compatible()?'적용 슬롯 · ':(api.enabled()?'Outlet 대기 · ':'사용 꺼짐 · '))+s.title:'원본 보기');q('#sheet').value=s?.fields[field]??api.cardFields[field];q('#sheet').readOnly=!s||translationOn;refreshCardTokens();Array.from(q('#slot-actions').children).forEach((b,i)=>b.disabled=!!api.storageError||(!s&&i!==0&&!b.dataset.import));q('[data-act=expand]').disabled=!s;q('[data-act=reroll]').disabled=!s;q('#groups').replaceChildren();s?.groups.forEach((g,i)=>{const wrap=el('div'),row=el('div'),name=categories[i];wrap.className='group';row.className='row';wrap.append(row);const fold=btn(row,'',name+' 접기/펼치기',()=>{opened[i]=!opened[i];render()},'fold');fold.setAttribute('aria-expanded',opened[i]);const dot=el('span');dot.textContent='●';dot.style.color=!g.enabled?'#939393':g.mode?'#85b893':'#82aee7';fold.append(opened[i]?'▾　':'▸　',dot,'　'+name);const refreshCount=tokenLabel(fold,name,g);
+['상시','키워드'].forEach((label,m)=>btn(row,label,label+' 주입',()=>{g.mode=m;if(m)opened[i]=true;render();saved()},'mode').setAttribute('aria-pressed',g.mode===m));const check=el('input');check.type='checkbox';check.checked=g.enabled;check.title=name+' 활성화';check.setAttribute('aria-label',check.title);check.onchange=()=>{g.enabled=check.checked;render();saved()};row.append(check);if(opened[i]){const detail=el('div');detail.className='details';const area=el('textarea');area.placeholder=name+' 내용 입력';area.setAttribute('aria-label',area.placeholder);area.value=g.text;area.dataset.wkGroup=String(i);area.readOnly=translationOn;wireDrop(area,i);wireGroupPaste(area);area.oninput=()=>{if(translationOn)return;g.text=area.value;refreshCount();syncTranslationButton();saved()};detail.append(area);if(g.mode){const keys=el('input');keys.placeholder='키워드 입력 · 비워 두면 Archive Lore 검색 대상';keys.setAttribute('aria-label',keys.placeholder);keys.value=g.keys;keys.oninput=()=>{g.keys=keys.value;saved()};detail.append(keys)}wrap.append(detail)}q('#groups').append(wrap)});refreshTranslation()}
 for(const b of root.querySelectorAll('[data-tab]'))b.onclick=()=>{root.dataset.tab=b.dataset.tab;tabs()};function tabs(){if(root.dataset.tab==='notes')clearTransfer();root.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===(root.dataset.tab||'card')))}tabs();
-q('[data-act=reroll]').onclick=()=>manage('초기화');q('[data-act=expand]').onclick=()=>{const area=el('textarea');area.className='wk-expanded-sheet';area.value=slots[index].fields[field];area.setAttribute('aria-label',names[field]);modal('확대 편집 · '+names[field],area,()=>slots[index].fields[field]=area.value)};
+q('[data-act=reroll]').onclick=()=>manage('초기화');q('[data-act=expand]').onclick=()=>setExpanded(!root.classList.contains('wk-sheet-expanded'));
+function setExpanded(on){
+ root.classList.toggle('wk-sheet-expanded',on);
+ root.closest('.wk-window')?.classList.toggle('wk-sheet-expanded-window',on);
+ const b=q('[data-act=expand]');b.textContent=on?'↙':'⛶';b.title=b.ariaLabel=on?'확대 편집 닫기':'확대 편집';b.setAttribute('aria-pressed',String(on));
+ if(on){root.dataset.tab='card';tabs()}
+}
+root.addEventListener('keydown',e=>{if(e.key==='Escape'&&root.classList.contains('wk-sheet-expanded')&&!q('dialog').open){e.preventDefault();e.stopPropagation();setExpanded(false)}},{capture:true});
 q('[data-act=backup]').onclick=async()=>{try{await flush();const blob=await api.backup(),link=el('a');link.href=URL.createObjectURL(blob);link.download='weave-kit-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}catch(e){api.showError(e.message)}};
 const sheet=q('#sheet'),tray=q('#transfer'),undoLine=q('#undo-line');
 let range=null,lastMove=null,selectionTimer=null,selecting=false,transferPressed=false,pressedRange=null;
@@ -123,10 +164,27 @@ document.addEventListener('pointerup',endSelection,{signal});
 document.addEventListener('pointercancel',endSelection,{signal});
 for(const event of ['select','keyup','pointerup','selectionchange'])sheet.addEventListener(event,selection,{signal});
 document.addEventListener('selectionchange',selection,{signal});
+function separatedInsert(destination,start,end,part){
+ const left=destination.slice(0,start),right=destination.slice(end);
+ const prefix=left&&!/[\r\n]$/.test(left)&&!/^[\r\n]/.test(part)?'\n':'';
+ const suffix=right&&!/[\r\n]$/.test(part)&&!/^[\r\n]/.test(right)?'\n':'';
+ return {text:left+prefix+part+suffix+right,caret:left.length+prefix.length+part.length+suffix.length};
+}
 function relocate(source,start,end,destination,at){
  const part=source.slice(start,end);
- const prefix=destination.replace(/[\r\n]+$/,'');
- return {left:source.slice(0,start)+source.slice(end),right:at===undefined?(prefix?prefix+'\n'+part:part):destination.slice(0,at)+part+destination.slice(at)};
+ const position=at===undefined?destination.length:at;
+ return {left:source.slice(0,start)+source.slice(end),right:separatedInsert(destination,position,position,part).text};
+}
+function wireGroupPaste(area){
+ area.addEventListener('paste',e=>{
+  if(area.readOnly)return;
+  const part=e.clipboardData?.getData('text/plain');
+  if(!part)return;
+  e.preventDefault();
+  const next=separatedInsert(area.value,area.selectionStart,area.selectionEnd,normalizeLines(part));
+  area.value=next.text;area.setSelectionRange(next.caret,next.caret);
+  area.dispatchEvent(new Event('input',{bubbles:true}));
+ });
 }
 function move(r,i,before,at){
  const s=slots[index];
@@ -153,8 +211,7 @@ categories.forEach((name,i)=>{
  b.addEventListener('pointercancel',()=>{pressedRange=null;transferPressed=false;selection()},{signal});
 });
 document.addEventListener('pointerdown',e=>{if(!sheet.contains(e.target)&&!tray.contains(e.target)&&!tray.hidden){clearTimeout(selectionTimer);range=null;tray.hidden=true;transferPressed=false}},{signal});
-q('#mobile-translate').onclick=()=>{q('button[data-tab=card]').click();translate.click()};
-new MutationObserver(()=>{const b=q('#mobile-translate');b.disabled=translate.disabled;b.title=b.ariaLabel=translate.title;b.setAttribute('aria-pressed',translate.getAttribute('aria-pressed'))}).observe(translate,{attributes:true});
+q('#mobile-translate').onclick=()=>translate.click();
 let dragging=null;
 sheet.addEventListener('dragstart',e=>{
  if(sheet.readOnly||sheet.selectionStart===sheet.selectionEnd)return;
@@ -163,9 +220,9 @@ sheet.addEventListener('dragstart',e=>{
 });
 sheet.addEventListener('dragend',()=>dragging=null);
 function wireDrop(area,i){
- area.addEventListener('dragover',e=>{if(dragging)e.dataTransfer.dropEffect='copy'});
+ area.addEventListener('dragover',e=>{if(dragging&&!area.readOnly)e.dataTransfer.dropEffect='copy'});
  area.addEventListener('drop',()=>{
-  if(!dragging)return;
+  if(!dragging||area.readOnly)return;
   const r=dragging,before=area.value,part=r.source.slice(r.start,r.end);
   function finish(e){
    e.stopImmediatePropagation();
@@ -205,4 +262,4 @@ const bring=btn(q('#slot-actions'),'','캐릭터 / 슬롯 불러오기',async()=
  modal('캐릭터 / 슬롯 불러오기',box,()=>{const copy=structuredClone(sources[character.selectedIndex].slots[slot.selectedIndex]);copy.id=uid();copy.title+=' (복사본)';slots.push(copy);index=slots.length-1})
  }catch(e){api.showError(e.message)}
 });bring.innerHTML='<i class="fa-solid fa-file-import"></i>';bring.dataset.import='true';
-if(api.storageError){q('#saved').textContent=api.storageError+' · 원본 보기만 가능';toggle.disabled=true;q('[data-act=backup]').disabled=true}render();return {flush,dispose(){clearTimeout(selectionTimer);clearTimeout(cardTimer);cardRevision++;listeners.abort();clearTimeout(timer);viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit)}}}
+if(api.storageError){q('#saved').textContent=api.storageError+' · 원본 보기만 가능';toggle.disabled=true;q('[data-act=backup]').disabled=true}render();return {flush,dispose(){translationRevision++;setExpanded(false);clearTimeout(selectionTimer);clearTimeout(cardTimer);cardRevision++;listeners.abort();clearTimeout(timer);viewport?.removeEventListener('resize',fit);viewport?.removeEventListener('scroll',fit)}}}

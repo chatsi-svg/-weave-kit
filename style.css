@@ -164,3 +164,18 @@
  max-width:min(92vw,var(--sheldWidth,90vw));max-height:22dvh;overflow:auto;
 }
 #wk-error-notice{pointer-events:auto}
+
+/* Expanded sheet uses the very same card pane, textarea and controls. */
+.wk-window.wk-sheet-expanded-window{width:min(1040px,calc(100vw - 24px));max-width:none;max-height:none;overflow:hidden}
+#wk.wk-sheet-expanded{display:flex;flex-direction:column;height:calc(var(--wk-visible,100dvh) - 24px);max-height:calc(var(--wk-visible,100dvh) - 24px);overflow:hidden}
+#wk.wk-sheet-expanded>header,#wk.wk-sheet-expanded>.toolbar,#wk.wk-sheet-expanded>nav,#wk.wk-sheet-expanded>footer,#wk.wk-sheet-expanded .notespane,#wk.wk-sheet-expanded [data-act=reroll]{display:none}
+#wk.wk-sheet-expanded main{display:flex;flex:1;min-height:0;overflow:hidden}
+#wk.wk-sheet-expanded .cardpane{display:flex;flex-direction:column;width:100%;flex:1;min-height:0;border:0}
+#wk.wk-sheet-expanded .cardpane>.row{display:flex;flex:none;justify-content:space-between}
+#wk.wk-sheet-expanded .cardpane>.row h3{display:block}
+#wk.wk-sheet-expanded .wk-field-row,#wk.wk-sheet-expanded #transfer,#wk.wk-sheet-expanded #undo-line{flex:none}
+#wk.wk-sheet-expanded .sheetbox{display:flex;flex-direction:column;flex:1;min-height:0}
+#wk.wk-sheet-expanded .sheetbar{flex:none;justify-content:flex-end}
+#wk.wk-sheet-expanded .sheetbar button{width:36px;height:32px}
+#wk.wk-sheet-expanded #sheet{flex:1;height:auto;min-height:0;resize:none}
+#wk.wk-sheet-expanded #transfer[hidden],#wk.wk-sheet-expanded #undo-line[hidden]{display:none}
