@@ -8,14 +8,30 @@ import archiver from 'archiver';
 
 export const info={id:'weave-kit',name:'Weave Kit',description:'Per-user character sheet and outlet storage'};
 const digest=value=>createHash('sha256').update(value).digest('hex');
-const repository='https://github.com/chatsi-svg/-weave-kit';
-const latestRelease='https://api.github.com/repos/chatsi-svg/-weave-kit/releases/latest';
-const assetName='weave-kit-server.mjs';
+const officialSource='https://api.github.com/repos/chatsi-svg/-weave-kit/contents/plugins/weave-kit/index.mjs?ref=main';
 const maxAssetSize=256*1024;
 const pluginFile=fileURLToPath(import.meta.url);
 const runningDigest=digest(fs.readFileSync(pluginFile));
 const execFileAsync=promisify(execFile);
 let updating=false;
+
+async function readOfficialPlugin(){
+    const response=await fetch(officialSource,{
+        headers:{Accept:'application/vnd.github+json','User-Agent':'Weave-Kit'},
+        signal:AbortSignal.timeout(15000),
+    });
+    if(!response.ok)throw Error(`GitHub plugin lookup failed (${response.status})`);
+    const asset=await response.json();
+    if(asset.type!=='file'||asset.encoding!=='base64'||typeof asset.content!=='string'||
+        !Number.isInteger(asset.size)||asset.size<1||asset.size>maxAssetSize||
+        asset.content.length>maxAssetSize*2||!(/^[a-f0-9]{40}$/).test(asset.sha)){
+        throw Error('Invalid official plugin metadata');
+    }
+    const source=Buffer.from(asset.content,'base64');
+    const gitHash=createHash('sha1').update(`blob ${source.length}\0`).update(source).digest('hex');
+    if(source.length!==asset.size||gitHash!==asset.sha)throw Error('Official plugin failed integrity check');
+    return source;
+}
 
 async function updatePlugin(req,res){
     if(req.user?.profile?.admin!==true)return res.sendStatus(403);
@@ -26,40 +42,15 @@ async function updatePlugin(req,res){
         const installed=fs.readFileSync(pluginFile);
         if(digest(installed)!==runningDigest)return res.json({status:'restart_required',restartRequired:true});
 
-        const releaseResponse=await fetch(latestRelease,{
-            headers:{Accept:'application/vnd.github+json','User-Agent':'Weave-Kit'},
-            signal:AbortSignal.timeout(15000),
-        });
-        if(releaseResponse.status===404)return res.json({status:'unavailable',restartRequired:false});
-        if(!releaseResponse.ok)throw Error(`GitHub release lookup failed (${releaseResponse.status})`);
-        const release=await releaseResponse.json();
-        const asset=release.assets?.find(item=>item.name===assetName);
-        if(!asset)return res.json({status:'unavailable',restartRequired:false});
-        if(!/^[A-Za-z0-9._-]+$/.test(release.tag_name)||!Number.isInteger(asset.size)||
-            asset.size<1||asset.size>maxAssetSize||!/^sha256:[a-f0-9]{64}$/.test(asset.digest)){
-            throw Error('Invalid server release asset metadata');
-        }
-        if(asset.digest===`sha256:${runningDigest}`)return res.json({status:'current',restartRequired:false,release:release.tag_name});
-
-        const url=`${repository}/releases/download/${encodeURIComponent(release.tag_name)}/${assetName}`;
-        const download=await fetch(url,{signal:AbortSignal.timeout(30000)});
-        if(!download.ok||!download.body)throw Error(`Server plugin download failed (${download.status})`);
-        const chunks=[];
-        let size=0;
-        for await(const chunk of download.body){
-            size+=chunk.length;
-            if(size>asset.size)throw Error('Unexpected server plugin download size');
-            chunks.push(chunk);
-        }
-        const source=Buffer.concat(chunks);
-        if(size!==asset.size||asset.digest!==`sha256:${digest(source)}`)throw Error('Server plugin download failed integrity check');
+        const source=await readOfficialPlugin();
+        if(installed.equals(source))return res.json({status:'current',restartRequired:false});
 
         tempFile=path.join(path.dirname(pluginFile),`.${randomUUID()}.tmp.mjs`);
         fs.writeFileSync(tempFile,source,{flag:'wx',mode:fs.statSync(pluginFile).mode&0o777});
         await execFileAsync(process.execPath,['--check',tempFile],{timeout:10000,windowsHide:true});
         if(!installed.equals(fs.readFileSync(pluginFile)))return res.status(409).json({error:'업데이트 중 플러그인 파일이 변경되었습니다.'});
         fs.renameSync(tempFile,pluginFile);
-        return res.json({status:'updated',restartRequired:true,release:release.tag_name});
+        return res.json({status:'updated',restartRequired:true});
     }catch(error){
         console.error('[Weave Kit] Server plugin update failed',error);
         return res.status(502).json({error:'위브키트 서버 플러그인을 업데이트하지 못했습니다. 서버 로그를 확인해 주세요.'});
