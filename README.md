@@ -70,7 +70,7 @@ https://github.com/chatsi-svg/-weave-kit.git
 Termux 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/f6ae43eab493fcf1dbdebf6bc854aee5e76186e5.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/cdea3c41cf018444c83b4ebf188207fb60be8490.tar.gz
 ```
 
 ### Oracle Cloud · Ubuntu
@@ -78,7 +78,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/f6ae43eab493fcf1dbdebf6b
 실리태번을 운영하는 계정으로 SSH에 접속한 직후 실행하세요. Docker 사용 시 서버가 설치된 컨테이너의 셸에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/f6ae43eab493fcf1dbdebf6bc854aee5e76186e5.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/cdea3c41cf018444c83b4ebf188207fb60be8490.tar.gz
 ```
 
 ### Windows
@@ -86,7 +86,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/f6ae43eab493fcf1dbdebf6b
 PowerShell에서 실행하세요.
 
 ```powershell
-npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/f6ae43eab493fcf1dbdebf6bc854aee5e76186e5.tar.gz
+npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/cdea3c41cf018444c83b4ebf188207fb60be8490.tar.gz
 ```
 
 ### macOS
@@ -94,14 +94,14 @@ npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/f6ae43eab493fcf1dbde
 터미널 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/f6ae43eab493fcf1dbdebf6bc854aee5e76186e5.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/cdea3c41cf018444c83b4ebf188207fb60be8490.tar.gz
 ```
 
 ### 서버 업데이트와 연동
 
 위브키트 서버 플러그인의 업데이트 API는 실리태번 관리자 계정으로 호출할 수 있어요. 이 기능이 포함된 플러그인을 설치기로 한 번 설치한 다음 사용할 수 있어요. 새 파일을 받으면 실리태번 서버를 재시작해야 적용돼요.
 
-위브키트를 배포할 때는 GitHub의 최신 정식 릴리스에 `plugins/weave-kit/index.mjs`를 `weave-kit-server.mjs`라는 이름으로 첨부하세요. 플러그인은 이 파일의 체크섬과 문법을 확인한 뒤 교체해요. 실리태번 본체나 다른 확장의 연동 파일을 갱신할 때는 아래 설치기를 사용하세요.
+위브 확장 탭의 **위브키트 업데이트**를 누르면, 이미 설치된 위브키트 서버 플러그인이 공식 GitHub 저장소의 `main`에서 파일을 받아 체크섬과 문법을 확인한 뒤 교체해요. 실리태번 본체나 다른 확장의 연동 파일을 갱신할 때는 아래 설치기를 사용하세요.
 
 신규 사용자와 기존 사용자 모두 위 설치 명령을 다시 실행할 수 있어요. 설치기는 기존 서버 플러그인과 지원되는 연동을 확인해 이미 동일하게 적용된 항목은 그대로 두고 안내하며, 필요한 항목만 설치 또는 갱신해요. 설치되지 않은 씬로그·끼끼의상실은 건너뜁니다. 지원되지 않는 소스 변경이 발견되면 임의로 덮어쓰지 않고 오류를 표시합니다. 아카이브 로어는 정식 연동을 사용하며 옛 패치만 정리하고 필요한 경우 별도 업데이트를 안내해요.
 
