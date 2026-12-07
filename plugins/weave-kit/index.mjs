@@ -12,8 +12,30 @@ const officialSource='https://api.github.com/repos/chatsi-svg/-weave-kit/content
 const maxAssetSize=256*1024;
 const pluginFile=fileURLToPath(import.meta.url);
 const runningDigest=digest(fs.readFileSync(pluginFile));
+const bootId=randomUUID();
 const execFileAsync=promisify(execFile);
 let updating=false;
+let restartQueued=false;
+
+function canRestart(){
+    return process.env.WEAVE_KIT_AUTO_RESTART==='1'&&process.listenerCount('SIGTERM')>0;
+}
+
+function restartStatus(req,res){
+    if(req.user?.profile?.admin!==true)return res.sendStatus(403);
+    return res.set('Cache-Control','no-store').json({bootId,canRestart:canRestart()});
+}
+
+function restartPluginHost(req,res){
+    if(req.user?.profile?.admin!==true)return res.sendStatus(403);
+    if(!canRestart())return res.status(409).json({error:'실리 자동 재시작이 설정된 환경에서만 사용할 수 있어요.'});
+    if(updating||restartQueued)return res.status(409).json({error:'업데이트 또는 재시작이 진행 중이에요.'});
+    if(digest(fs.readFileSync(pluginFile))===runningDigest)return res.json({status:'current'});
+    restartQueued=true;
+    res.once('finish',()=>setTimeout(()=>process.emit('SIGTERM','SIGTERM'),350));
+    res.once('close',()=>{if(!res.writableFinished)restartQueued=false});
+    return res.json({status:'restarting',bootId});
+}
 
 async function readOfficialPlugin(){
     const response=await fetch(officialSource,{
@@ -35,7 +57,7 @@ async function readOfficialPlugin(){
 
 async function updatePlugin(req,res){
     if(req.user?.profile?.admin!==true)return res.sendStatus(403);
-    if(updating)return res.status(409).json({error:'위브키트 업데이트가 진행 중입니다.'});
+    if(updating||restartQueued)return res.status(409).json({error:'위브키트 업데이트 또는 재시작이 진행 중입니다.'});
     updating=true;
     let tempFile;
     try{
@@ -74,6 +96,8 @@ function read(dir){const f=path.join(dir,'state.json');if(!fs.existsSync(f))retu
 function write(dir,obj){fs.mkdirSync(dir,{recursive:true});const tmp=path.join(dir,randomUUID()+'.tmp');try{fs.writeFileSync(tmp,JSON.stringify(obj));fs.renameSync(tmp,path.join(dir,'state.json'))}finally{fs.rmSync(tmp,{force:true})}}
 export function init(router){
     router.post('/update',updatePlugin);
+    router.get('/restart/status',restartStatus);
+    router.post('/restart',restartPluginHost);
     router.post('/library',(req,res)=>{const base=path.join(req.user.directories.root,'weave-kit');
         const states=fs.existsSync(base)?fs.readdirSync(base).filter(id=>/^[a-f0-9]{64}$/.test(id)).map(id=>read(path.join(base,id))).filter(Boolean):[];
         res.json(states.map(({avatar,slots})=>({avatar,slots})))});
