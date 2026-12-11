@@ -22,7 +22,7 @@ export function createVirtualLore({names, settings, cache, source, persist, orig
         for (const link of config.charLore || []) {
             link.extraBooks = (link.extraBooks || []).filter(name => !known.has(name));
         }
-        if (current?.name !== next?.name) metadata = structuredClone(next?.metadata || {});
+        metadata = structuredClone(next?.metadata || {});
         current = next;
         if (!current) return;
         known.add(current.name);
