@@ -181,13 +181,16 @@ globalThis.weaveKitArchiveSource=(version=1)=>{
  const name=virtualLore.book()||entries[0].world.replace(/\/archive$/,'')+'/archive';
  return {name,data:{entries:Object.fromEntries(entries.map(entry=>[entry.uid,{...entry,key:[],world:name}]))}};
 };
-events.on(e.WORLDINFO_ENTRIES_LOADED,lists=>{
+const injectSlotEntries=lists=>{
  virtualLore.sync();
  for(const entry of slotEntries()){
   const present=Object.values(lists).some(list=>Array.isArray(list)&&list.some(x=>x.world===entry.world&&x.uid===entry.uid));
   if(!present)lists.characterLore.push(entry);
  }
-});
+};
+// Budgeting and candidate selectors must see slot lore in their initial snapshot.
+if(typeof events.makeFirst==='function')events.makeFirst(e.WORLDINFO_ENTRIES_LOADED,injectSlotEntries);
+else events.on(e.WORLDINFO_ENTRIES_LOADED,injectSlotEntries);
 let flushEditor=async()=>{};
 events.on(e.GENERATION_AFTER_COMMANDS,async(type,_options,dryRun)=>{generationType=type||'normal';const h=current();noticeAttempt=!dryRun&&noticesEnabled()&&enabled()&&h&&['normal','swipe','regenerate','continue'].includes(generationType)?{avatar:h.avatar,chat:h.chat}:null;if(h&&enabled()&&!records.has(h.avatar)&&matchingOutlets().size)await load(h.avatar);virtualLore.sync()});
 document.addEventListener('visibilitychange',()=>{const h=current();if(document.visibilityState==='visible'&&h&&enabled()&&!closeEditor)load(h.avatar).catch(err=>console.warn('[Weave Kit]',err.message))});
