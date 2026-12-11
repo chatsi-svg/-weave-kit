@@ -1,4 +1,4 @@
-import {newWorldInfoEntryTemplate,world_info_position,selected_world_info,METADATA_KEY,world_names,world_info,worldInfoCache} from '../../../world-info.js';
+import {newWorldInfoEntryTemplate,world_info_position,selected_world_info,METADATA_KEY,world_names,worldInfoCache} from '../../../world-info.js';
 import {createVirtualLore} from './virtual-lore.js';
 import {openEditor,makeIcon} from './editor.js';
 import {unshallowCharacter} from '../../../../script.js';
@@ -155,11 +155,11 @@ function slotEntries() {
  });
 }
 const virtualLore=createVirtualLore({
- names:()=>world_names,settings:()=>world_info,cache:worldInfoCache,origin:location.origin,fetch:window.fetch.bind(window),
+ names:()=>world_names,cache:worldInfoCache,origin:location.origin,fetch:window.fetch.bind(window),
  source:()=>{
   const here=current(),slot=active();if(!here||!slot)return;
   const record=records.get(here.avatar);if(!record?.lorebookName)return;
-  return {name:record.lorebookName,avatar:here.avatar,character:here.avatar.replace(/\.[^/.]+$/,''),metadata:record.loreMetadata,
+  return {name:record.lorebookName,avatar:here.avatar,metadata:record.loreMetadata,
    entries:Object.fromEntries(slotEntries().map(entry=>[entry.uid,entry]))};
  },
  persist:async(avatar,metadata)=>{await request('lore-settings',{avatar,metadata});const record=records.get(avatar);if(record)record.loreMetadata=metadata;},
