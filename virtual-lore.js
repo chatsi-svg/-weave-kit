@@ -65,7 +65,7 @@ export function createVirtualLore({names, settings, cache, source, persist, orig
             const response = await nativeFetch(input, init);
             if (!response.ok || !current) return response;
             const result = await response.clone().json();
-            if (!Array.isArray(result)) return response;
+            if (!current || !Array.isArray(result)) return response;
             return json([...result, {file_id: current.name, name: current.name, extensions: data().extensions || {}}]);
         }
         if (url.pathname === '/api/settings/save') {
@@ -76,6 +76,7 @@ export function createVirtualLore({names, settings, cache, source, persist, orig
             const response = await nativeFetch(input, init);
             if (!response.ok || !current) return response;
             const result = await response.clone().json();
+            if (!current) return response;
             result.world_names = [...new Set([...(result.world_names || []), current.name])];
             return json(result);
         }
