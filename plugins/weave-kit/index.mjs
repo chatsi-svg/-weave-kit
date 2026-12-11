@@ -94,6 +94,7 @@ function validSlots(slots){
 }
 function read(dir){const f=path.join(dir,'state.json');if(!fs.existsSync(f))return null;const obj=JSON.parse(fs.readFileSync(f,'utf8'));if(obj.version!==1||!fields(obj.original)||!validSlots(obj.slots)||!obj.bindings)throw Error('저장 형식 확인 필요');return obj}
 function write(dir,obj){fs.mkdirSync(dir,{recursive:true});const tmp=path.join(dir,randomUUID()+'.tmp');try{fs.writeFileSync(tmp,JSON.stringify(obj));fs.renameSync(tmp,path.join(dir,'state.json'))}finally{fs.rmSync(tmp,{force:true})}}
+function loreMetadata(dir){const file=path.join(dir,'lore-settings.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{}}
 export function init(router){
     router.post('/update',updatePlugin);
     router.get('/restart/status',restartStatus);
@@ -104,7 +105,20 @@ export function init(router){
     router.post('/state',(req,res)=>{const {avatar,original}=req.body,dir=folder(req,avatar);let state=read(dir);
         if(!state&&original){if(!fields(original)||!fs.existsSync(path.join(req.user.directories.characters,avatar)))return res.sendStatus(400);
             state={version:1,avatar,revision:0,original,slots:[],bindings:{}};write(dir,state)}
-        res.json(state)});
+        if(state&&!state.lorebookName){
+            const display=typeof req.body.name==='string'&&req.body.name.trim()?req.body.name.trim():avatar.replace(/\.png$/i,'');
+            const name=display.slice(0,80).replace(/[\\/:*?"<>|&\x00-\x1f]/g,'_');
+            const day=new Date().toISOString().slice(0,10);
+            state={...state,lorebookName:'위브키트_'+name+'_'+day+'_'+digest(avatar).slice(0,8)};write(dir,state);
+        }
+        res.json(state?{...state,loreMetadata:loreMetadata(dir)}:null)});
+    router.post('/lore-settings',(req,res)=>{
+        const dir=folder(req,req.body.avatar),value=req.body.metadata;
+        if(!read(dir)||!value||typeof value!=='object'||Array.isArray(value)||Object.hasOwn(value,'entries'))return res.sendStatus(400);
+        const file=path.join(dir,'lore-settings.json'),tmp=path.join(dir,randomUUID()+'.tmp');
+        try{fs.writeFileSync(tmp,JSON.stringify(value));fs.renameSync(tmp,file)}finally{fs.rmSync(tmp,{force:true})}
+        res.json({ok:true});
+    });
     router.post('/save',(req,res)=>{const {avatar,revision,slots,bindings}=req.body,dir=folder(req,avatar),current=read(dir);
         if(!current||revision!==current.revision)return res.status(409).send('다른 기기에서 수정했습니다. 다시 열어 주세요.');
         if(!validSlots(slots)||!bindings||typeof bindings!=='object'||Array.isArray(bindings)||!Object.values(bindings).every(id=>slots.some(s=>s.id===id)))return res.sendStatus(400);
@@ -113,6 +127,6 @@ export function init(router){
         if(fs.existsSync(from)&&from!==to){if(fs.existsSync(to))return res.sendStatus(409);fs.renameSync(from,to);const state=read(to);write(to,{...state,avatar:req.body.after,revision:state.revision+1})}res.json({ok:true})});
     router.post('/backup',(req,res)=>{const base=path.join(req.user.directories.root,'weave-kit');const zip=archiver('zip',{zlib:{level:6}});
         res.attachment('weave-kit.zip');zip.on('error',err=>res.destroy(err));zip.pipe(res);
-        if(fs.existsSync(base))for(const id of fs.readdirSync(base)){if(!/^[a-f0-9]{64}$/.test(id))continue;const file=path.join(base,id,'state.json');if(fs.existsSync(file))zip.append(fs.readFileSync(file),{name:'weave-kit/'+id+'/state.json'})}
+        if(fs.existsSync(base))for(const id of fs.readdirSync(base)){if(!/^[a-f0-9]{64}$/.test(id))continue;for(const name of ['state.json','lore-settings.json']){const file=path.join(base,id,name);if(fs.existsSync(file))zip.append(fs.readFileSync(file),{name:'weave-kit/'+id+'/'+name})}}
         zip.finalize()});
 }

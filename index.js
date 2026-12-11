@@ -1,4 +1,5 @@
-import {newWorldInfoEntryTemplate,world_info_position,selected_world_info,METADATA_KEY} from '../../../world-info.js';
+import {newWorldInfoEntryTemplate,world_info_position,selected_world_info,METADATA_KEY,world_names,world_info,worldInfoCache} from '../../../world-info.js';
+import {createVirtualLore} from './virtual-lore.js';
 import {openEditor,makeIcon} from './editor.js';
 import {unshallowCharacter} from '../../../../script.js';
 import {promptManager} from '../../../openai.js';
@@ -31,10 +32,10 @@ async function request(route,data,blob=false){const r=await fetch('/api/plugins/
 async function load(avatar,original){
  const existing=reads.get(avatar);
  if(existing){const state=await existing;if(state||!original)return state}
- const task=(async()=>{if(pending.has(avatar))await pending.get(avatar);const state=await request('state',{avatar,original});records.set(avatar,state);return state})();
+ const task=(async()=>{if(pending.has(avatar))await pending.get(avatar);const card=ctx().characters.find(card=>card.avatar===avatar);const state=await request('state',{avatar,original,name:card?.name});records.set(avatar,state);virtualLore.sync();return state})();
  reads.set(avatar,task);try{return await task}finally{if(reads.get(avatar)===task)reads.delete(avatar)}
 }
-function save(state){const snapshot=structuredClone(state);const previous=pending.get(state.avatar)||Promise.resolve();
+function save(state){virtualLore.sync();const snapshot=structuredClone(state);const previous=pending.get(state.avatar)||Promise.resolve();
  const task=previous.then(async()=>{const result=await request('save',{...snapshot,revision:state.revision});state.revision=result.revision});
  pending.set(state.avatar,task);task.finally(()=>{if(pending.get(state.avatar)===task)pending.delete(state.avatar)}).catch(()=>{});return task}
 function active(matches){const here=current();if(!here||!enabled())return;const rec=records.get(here.avatar),id=rec?.bindings[here.chat];if(!id||!(matches??matchingOutlets()).size)return;return rec.slots.find(s=>s.id===id)}
@@ -48,10 +49,11 @@ globalThis.weaveKitReaderSource=async card=>{
  const sheet=slot.fields.flatMap((value,i)=>value.trim()?[titles[i]+':\n'+value]:[]).join('\n\n');
  const entries=Object.fromEntries(slot.groups.flatMap((g,i)=>g.enabled&&g.text.trim()
   ?[[i,{uid:i,comment:['성격','킨크','NPC'][i],content:g.text,disable:false}]]:[]));
- const book='위브키트/'+slot.id;
+ const book=virtualLore.book()||'위브키트/'+slot.id;
  const c=ctx(),books=[...selected_world_info,c.chatMetadata?.[METADATA_KEY],c.powerUserSettings?.persona_description_lorebook];
  if(Object.keys(entries).length)books.push(book);
- return {sheet,books:books.filter(Boolean),book,entries};
+ const nativeEntries=slotEntries();
+ return {sheet,books:books.filter(Boolean),book,entries:virtualLore.book()?Object.fromEntries(nativeEntries.map(entry=>[entry.uid,entry])):entries};
 };
 function noticesEnabled(){return ctx().extensionSettings.weaveKit?.confirmToast===true}
 let noticeAttempt=null,lastNotice=null;
@@ -116,6 +118,7 @@ globalThis.weaveKitWorldFileWarning=(file,action)=>{
 function setOption(key,value){
  const c=ctx();c.extensionSettings.weaveKit={...c.extensionSettings.weaveKit,[key]:value};
  clearNotice();c.saveSettingsDebounced();
+ virtualLore.sync();
 }
 globalThis.weaveKitCardFields=(card)=>{
  const h=current();if(h?.card!==card)return;
@@ -144,13 +147,27 @@ function slotEntries() {
  return slot.groups.flatMap((group,i)=>{
   const outletName=outlets[i];
   if(!matches.has(outletName)||!group.enabled||!group.text.trim())return [];
-  return [{...structuredClone(newWorldInfoEntryTemplate),world:'weave-kit/'+slot.id+(group.mode===0?'/archive':''),uid:i,
+  const name=records.get(current()?.avatar)?.lorebookName;
+  return [{...structuredClone(newWorldInfoEntryTemplate),world:name||'weave-kit/'+slot.id+(group.mode===0?'/archive':''),uid:i,
    comment:['성격','킨크','NPC'][i],position:world_info_position.outlet,outletName,
    constant:group.mode===0,key:group.keys.split(',').map(k=>k.trim()).filter(Boolean),
    content:group.text,order:100,disable:false}];
  });
 }
+const virtualLore=createVirtualLore({
+ names:()=>world_names,settings:()=>world_info,cache:worldInfoCache,origin:location.origin,fetch:window.fetch.bind(window),
+ source:()=>{
+  const here=current(),slot=active();if(!here||!slot)return;
+  const record=records.get(here.avatar);if(!record?.lorebookName)return;
+  return {name:record.lorebookName,avatar:here.avatar,character:here.avatar.replace(/\.[^/.]+$/,''),metadata:record.loreMetadata,
+   entries:Object.fromEntries(slotEntries().map(entry=>[entry.uid,entry]))};
+ },
+ persist:async(avatar,metadata)=>{await request('lore-settings',{avatar,metadata});const record=records.get(avatar);if(record)record.loreMetadata=metadata;},
+});
+window.fetch=virtualLore.fetch;
+new MutationObserver(()=>virtualLore.hideNativeOptions(document)).observe(document.body,{childList:true,subtree:true});
 globalThis.weaveKitTimedEntries=file=>{
+ if(virtualLore.isVirtual(file))return slotEntries();
  if(typeof file!=='string'||!file.startsWith('weave-kit/'))return;
  const slot=active();if(!slot)return;
  const base='weave-kit/'+slot.id;
@@ -161,19 +178,20 @@ globalThis.weaveKitTimedEntries=file=>{
 globalThis.weaveKitArchiveSource=(version=1)=>{
  const entries=slotEntries().filter(entry=>entry.constant?version>=2:!entry.key.length);
  if(!entries.length)return null;
- const name=entries[0].world.replace(/\/archive$/,'')+'/archive';
+ const name=virtualLore.book()||entries[0].world.replace(/\/archive$/,'')+'/archive';
  return {name,data:{entries:Object.fromEntries(entries.map(entry=>[entry.uid,{...entry,key:[],world:name}]))}};
 };
 events.on(e.WORLDINFO_ENTRIES_LOADED,lists=>{
+ virtualLore.sync();
  for(const entry of slotEntries()){
   const present=Object.values(lists).some(list=>Array.isArray(list)&&list.some(x=>x.world===entry.world&&x.uid===entry.uid));
   if(!present)lists.characterLore.push(entry);
  }
 });
 let flushEditor=async()=>{};
-events.on(e.GENERATION_AFTER_COMMANDS,async(type,_options,dryRun)=>{generationType=type||'normal';const h=current();noticeAttempt=!dryRun&&noticesEnabled()&&enabled()&&h&&['normal','swipe','regenerate','continue'].includes(generationType)?{avatar:h.avatar,chat:h.chat}:null;if(h&&enabled()&&!records.has(h.avatar)&&matchingOutlets().size)await load(h.avatar)});
+events.on(e.GENERATION_AFTER_COMMANDS,async(type,_options,dryRun)=>{generationType=type||'normal';const h=current();noticeAttempt=!dryRun&&noticesEnabled()&&enabled()&&h&&['normal','swipe','regenerate','continue'].includes(generationType)?{avatar:h.avatar,chat:h.chat}:null;if(h&&enabled()&&!records.has(h.avatar)&&matchingOutlets().size)await load(h.avatar);virtualLore.sync()});
 document.addEventListener('visibilitychange',()=>{const h=current();if(document.visibilityState==='visible'&&h&&enabled()&&!closeEditor)load(h.avatar).catch(err=>console.warn('[Weave Kit]',err.message))});
-events.on(e.CHAT_CHANGED,async()=>{clearNotice();session++;const close=closeEditor;closeEditor=null;if(close)await close();const h=current();if(enabled()&&h)await load(h.avatar)});
+events.on(e.CHAT_CHANGED,async()=>{clearNotice();session++;virtualLore.sync();const close=closeEditor;closeEditor=null;if(close)await close();const h=current();if(enabled()&&h)await load(h.avatar);virtualLore.sync()});
 events.on(e.CHARACTER_RENAMED,async(before,after)=>{await flushEditor();await request('rename',{before,after});records.delete(before);records.delete(after)});
 async function open(){
  const here=current();if(!here){showNotice('캐릭터의 개인 채팅을 먼저 열어 주세요.');return}
@@ -194,6 +212,7 @@ async function open(){
  closeEditor=dispose;shell.addEventListener('close',dispose,{once:true});shell.showModal();
 }
 jQuery(()=>{const menu=document.getElementById('extensionsMenu');
+ const here=current();if(here&&enabled())load(here.avatar).catch(err=>showError(err.message));
  if(!menu||document.getElementById('weave-kit-launcher'))return;
  const button=jQuery('<div id="weave-kit-launcher" class="list-group-item flex-container flexGap5 interactable" role="button" tabindex="0"><span>캐시트열기</span></div>');
  button.prepend(makeIcon('basket'));
