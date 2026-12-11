@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
-import {execFile} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import archiver from 'archiver';
@@ -17,24 +17,65 @@ const execFileAsync=promisify(execFile);
 let updating=false;
 let restartQueued=false;
 
-function canRestart(){
-    return process.env.WEAVE_KIT_AUTO_RESTART==='1'&&process.listenerCount('SIGTERM')>0;
+function restartMode(){
+    if(!process.listenerCount('SIGTERM'))return null;
+    if(process.env.WEAVE_KIT_AUTO_RESTART==='1')return 'supervisor';
+    if(process.env.pm_id!==undefined){
+        return process.env.autorestart==='false'||/\b0\b/.test(process.env.stop_exit_codes||'')?null:'supervisor';
+    }
+    if(process.platform!=='win32'&&typeof process.execve==='function')return 'exec';
+    if(process.pid===1||process.env.INVOCATION_ID||fs.existsSync('/.dockerenv'))return null;
+    return 'spawn';
+}
+
+async function prepareRestart(mode){
+    if(mode==='supervisor')return ()=>{};
+    const args=[process.execPath,...process.execArgv,...process.argv.slice(1)];
+    if(mode==='exec'){
+        const replace=()=>process.execve(process.execPath,args,process.env);
+        process.once('exit',replace);
+        return ()=>process.removeListener('exit',replace);
+    }
+    // Wait for the old process to fully exit before opening its listening port.
+    const helper=`const {spawn}=require('node:child_process');
+const config=JSON.parse(process.argv[1]);const deadline=Date.now()+90000;
+const timer=setInterval(()=>{try{process.kill(config.pid,0)}catch(error){
+if(error.code!=='ESRCH')return;clearInterval(timer);
+const child=spawn(config.args[0],config.args.slice(1),{cwd:config.cwd,env:process.env,detached:true,windowsHide:true,stdio:'inherit'});
+child.on('error',error=>{console.error('[Weave Kit] Restart failed',error);process.exitCode=1});child.unref();
+}if(Date.now()>deadline){clearInterval(timer);console.error('[Weave Kit] Previous server did not stop.')}} ,250);
+process.send('ready');process.disconnect();`;
+    const child=spawn(process.execPath,['-e',helper,JSON.stringify({pid:process.pid,args,cwd:process.cwd()})],
+        {cwd:process.cwd(),env:process.env,detached:true,windowsHide:true,stdio:['ignore','inherit','inherit','ipc']});
+    try{
+        await new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>reject(Error('Restart helper did not start')),5000);
+            child.once('message',()=>{clearTimeout(timer);resolve()});
+            child.once('error',error=>{clearTimeout(timer);reject(error)});
+            child.once('exit',()=>{clearTimeout(timer);reject(Error('Restart helper stopped'))});
+        });
+    }catch(error){child.kill();throw error}
+    child.unref();return ()=>child.kill();
 }
 
 function restartStatus(req,res){
     if(req.user?.profile?.admin!==true)return res.sendStatus(403);
-    return res.set('Cache-Control','no-store').json({bootId,canRestart:canRestart()});
+    return res.set('Cache-Control','no-store').json({bootId,canRestart:!!restartMode(),restartMode:restartMode(),
+        runningDigest,installedDigest:digest(fs.readFileSync(pluginFile)),features:['virtual-lore']});
 }
 
-function restartPluginHost(req,res){
+async function restartPluginHost(req,res){
     if(req.user?.profile?.admin!==true)return res.sendStatus(403);
-    if(!canRestart())return res.status(409).json({error:'실리 자동 재시작이 설정된 환경에서만 사용할 수 있어요.'});
+    const mode=restartMode();
+    if(!mode)return res.status(409).json({error:'현재 실행 환경의 자동 재시작을 확인할 수 없어요. 서버를 한 번 직접 재시작해 주세요.'});
     if(updating||restartQueued)return res.status(409).json({error:'업데이트 또는 재시작이 진행 중이에요.'});
     if(digest(fs.readFileSync(pluginFile))===runningDigest)return res.json({status:'current'});
     restartQueued=true;
+    let cancel;
+    try{cancel=await prepareRestart(mode)}catch(error){restartQueued=false;console.error('[Weave Kit] Restart preparation failed',error);return res.status(500).json({error:'재시작 준비에 실패했어요. 실행 중인 서버는 유지됩니다.'})}
     res.once('finish',()=>setTimeout(()=>process.emit('SIGTERM','SIGTERM'),350));
-    res.once('close',()=>{if(!res.writableFinished)restartQueued=false});
-    return res.json({status:'restarting',bootId});
+    res.once('close',()=>{if(!res.writableFinished){cancel();restartQueued=false}});
+    return res.json({status:'restarting',bootId,expectedDigest:digest(fs.readFileSync(pluginFile))});
 }
 
 async function readOfficialPlugin(){
