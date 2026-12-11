@@ -218,6 +218,6 @@
 #wk #targets{display:flex;flex-wrap:wrap;gap:5px}
 @media(max-width:620px){#wk.wk-entries-expanded .details textarea{height:40dvh;min-height:220px}#wk.wk-entries-expanded .group .row{gap:5px}}
 
-/* All editor fields grow with their content on desktop and mobile. */
-#wk textarea,#wk #sheet,#wk .details textarea,#wk.wk-entries-expanded .details textarea,#wk.wk-sheet-expanded #sheet{height:auto;min-height:76px;max-height:none;overflow-y:hidden;resize:none;flex:none}
-#wk.wk-sheet-expanded .sheetbox{overflow:auto;display:block}
+/* Only expanded entry editors have bounded, manually resizable fields. */
+#wk.wk-entries-expanded .details textarea{height:160px;min-height:120px;max-height:65dvh;resize:vertical;overflow-y:auto}
+@media(max-width:620px){#wk.wk-entries-expanded .details textarea{height:180px;min-height:150px;max-height:60dvh}}
