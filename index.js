@@ -13,18 +13,28 @@ let session=0,closeEditor=null;
 function current(){const c=ctx(),card=c.characters[c.characterId];return !c.groupId&&card&&c.chatId?{card,avatar:card.avatar,chat:c.chatId}:null}
 function enabled(){return ctx().extensionSettings.weaveKit?.enabled===true}
 let generationType='normal';
+function outletNames(content){
+ const text=(typeof content==='string'?content:'').replace(/\{\{\/\/[\s\S]*?\}\}/g,'');
+ return Array.from(text.matchAll(/\{\{\s*outlet\s*::\s*([^{}]+?)\s*\}\}/gi),m=>m[1]).filter(n=>outlets.includes(n));
+}
 function matchingOutlets(type=generationType){
  const matches=new Set();
- if(!enabled()||ctx().mainApi!=='openai'||!promptManager?.activeCharacter)return matches;
- for(const prompt of promptManager.getPromptsForCharacter(promptManager.activeCharacter,true)){
+ if(!enabled()||ctx().mainApi!=='openai')return matches;
+ const prompts=promptManager?.activeCharacter?promptManager.getPromptsForCharacter(promptManager.activeCharacter,true):[];
+ for(const prompt of prompts){
   if(!promptManager.shouldTrigger(prompt,type))continue;
   let parsed=parsedOutlets.get(prompt);
   if(!parsed||parsed.content!==prompt.content){
-   const content=(prompt.content||'').replace(/\{\{\/\/[\s\S]*?\}\}/g,'');
-   const names=Array.from(content.matchAll(/\{\{\s*outlet\s*::\s*([^{}]+?)\s*\}\}/gi),m=>m[1]).filter(n=>outlets.includes(n));
+   const names=outletNames(prompt.content);
    parsed={content:prompt.content,names};parsedOutlets.set(prompt,parsed);
   }
   for(const name of parsed.names)matches.add(name);
+ }
+ // Standard extension prompts are registered before the native World Info scan.
+ // Read them without expanding macros or changing the owning extension.
+ for(const prompt of Object.values(ctx().extensionPrompts||{})){
+  if(!prompt||prompt.position===-1)continue;
+  for(const name of outletNames(prompt.value))matches.add(name);
  }
  return matches;
 }
@@ -192,7 +202,7 @@ const injectSlotEntries=lists=>{
 if(typeof events.makeFirst==='function')events.makeFirst(e.WORLDINFO_ENTRIES_LOADED,injectSlotEntries);
 else events.on(e.WORLDINFO_ENTRIES_LOADED,injectSlotEntries);
 let flushEditor=async()=>{};
-events.on(e.GENERATION_AFTER_COMMANDS,async(type,_options,dryRun)=>{generationType=type||'normal';const h=current();noticeAttempt=!dryRun&&noticesEnabled()&&enabled()&&h&&['normal','swipe','regenerate','continue'].includes(generationType)?{avatar:h.avatar,chat:h.chat}:null;if(h&&enabled()&&!records.has(h.avatar)&&matchingOutlets().size)await load(h.avatar);virtualLore.sync()});
+events.on(e.GENERATION_AFTER_COMMANDS,async(type,_options,dryRun)=>{generationType=type||'normal';const h=current();noticeAttempt=!dryRun&&noticesEnabled()&&enabled()&&h&&['normal','swipe','regenerate','continue'].includes(generationType)?{avatar:h.avatar,chat:h.chat}:null;if(h&&enabled()&&!records.has(h.avatar))await load(h.avatar);virtualLore.sync()});
 document.addEventListener('visibilitychange',()=>{const h=current();if(document.visibilityState==='visible'&&h&&enabled()&&!closeEditor)load(h.avatar).catch(err=>console.warn('[Weave Kit]',err.message))});
 events.on(e.CHAT_CHANGED,async()=>{clearNotice();session++;virtualLore.sync();const close=closeEditor;closeEditor=null;if(close)await close();const h=current();if(enabled()&&h)await load(h.avatar);virtualLore.sync()});
 events.on(e.CHARACTER_RENAMED,async(before,after)=>{await flushEditor();await request('rename',{before,after});records.delete(before);records.delete(after)});
