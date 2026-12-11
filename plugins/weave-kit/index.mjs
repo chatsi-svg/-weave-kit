@@ -61,7 +61,7 @@ process.send('ready');process.disconnect();`;
 function restartStatus(req,res){
     if(req.user?.profile?.admin!==true)return res.sendStatus(403);
     return res.set('Cache-Control','no-store').json({bootId,canRestart:!!restartMode(),restartMode:restartMode(),
-        runningDigest,installedDigest:digest(fs.readFileSync(pluginFile)),features:['virtual-lore']});
+        runningDigest,installedDigest:digest(fs.readFileSync(pluginFile)),features:['virtual-lore','multi-entries']});
 }
 
 async function restartPluginHost(req,res){
@@ -131,7 +131,7 @@ function folder(req,avatar){
 }
 function fields(value){return Array.isArray(value)&&value.length===6&&value.every(x=>typeof x==='string')}
 function validSlots(slots){
-    return Array.isArray(slots)&&new Set(slots.map(s=>s.id)).size===slots.length&&slots.every(s=>typeof s.id==='string'&&typeof s.title==='string'&&fields(s.fields)&&Array.isArray(s.groups)&&s.groups.length===3&&s.groups.every(g=>typeof g.text==='string'&&typeof g.keys==='string'&&typeof g.enabled==='boolean'&&[0,1].includes(g.mode)));
+    return Array.isArray(slots)&&new Set(slots.map(s=>s.id)).size===slots.length&&slots.every(s=>typeof s.id==='string'&&typeof s.title==='string'&&fields(s.fields)&&Array.isArray(s.groups)&&s.groups.length>=3&&s.groups.length<=300&&new Set(s.groups.map((g,i)=>g.uid??i)).size===s.groups.length&&s.groups.every((g,i)=>(i<3?g.uid===undefined||g.uid===i:Number.isSafeInteger(g.uid)&&g.uid>=3&&[0,1,2].includes(g.category))&&typeof g.text==='string'&&typeof g.keys==='string'&&typeof g.enabled==='boolean'&&[0,1].includes(g.mode)));
 }
 function read(dir){const f=path.join(dir,'state.json');if(!fs.existsSync(f))return null;const obj=JSON.parse(fs.readFileSync(f,'utf8'));if(obj.version!==1||!fields(obj.original)||!validSlots(obj.slots)||!obj.bindings)throw Error('저장 형식 확인 필요');return obj}
 function write(dir,obj){fs.mkdirSync(dir,{recursive:true});const tmp=path.join(dir,randomUUID()+'.tmp');try{fs.writeFileSync(tmp,JSON.stringify(obj));fs.renameSync(tmp,path.join(dir,'state.json'))}finally{fs.rmSync(tmp,{force:true})}}

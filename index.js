@@ -6,6 +6,8 @@ import {promptManager} from '../../../openai.js';
 const ctx=()=>SillyTavern.getContext();
 const fields=['description','personality','scenario','mes_example','system_prompt','post_history_instructions'];
 const outlets=['per','kink','NPC'];
+function groupCategory(g,i){return i<3?i:g.category}
+function groupLabel(groups,i){const category=groupCategory(groups[i],i),n=groups.slice(0,i+1).filter((g,j)=>groupCategory(g,j)===category).length;return ['성격','킨크','NPC'][category]+' '+n}
 const records=new Map(),pending=new Map();
 const reads=new Map(),parsedOutlets=new WeakMap();
 const url=new URL('.',import.meta.url);
@@ -58,7 +60,7 @@ globalThis.weaveKitReaderSource=async card=>{
  const titles=['DESCRIPTION','PERSONALITY','SCENARIO','EXAMPLE DIALOGUE','SYSTEM PROMPT','POST-HISTORY INSTRUCTIONS'];
  const sheet=slot.fields.flatMap((value,i)=>value.trim()?[titles[i]+':\n'+value]:[]).join('\n\n');
  const entries=Object.fromEntries(slot.groups.flatMap((g,i)=>g.enabled&&g.text.trim()
-  ?[[i,{uid:i,comment:['성격','킨크','NPC'][i],content:g.text,disable:false}]]:[]));
+  ?[[g.uid??i,{uid:g.uid??i,comment:groupLabel(slot.groups,i),content:g.text,disable:false}]]:[]));
  const book=virtualLore.book()||'위브키트/'+slot.id;
  const c=ctx(),books=[...selected_world_info,c.chatMetadata?.[METADATA_KEY],c.powerUserSettings?.persona_description_lorebook];
  if(Object.keys(entries).length)books.push(book);
@@ -155,11 +157,11 @@ function slotEntries() {
  const matches=matchingOutlets(),slot=active(matches);
  if(!slot)return [];
  return slot.groups.flatMap((group,i)=>{
-  const outletName=outlets[i];
+  const outletName=outlets[groupCategory(group,i)];
   if(!matches.has(outletName)||!group.enabled||!group.text.trim())return [];
   const name=records.get(current()?.avatar)?.lorebookName;
-  return [{...structuredClone(newWorldInfoEntryTemplate),world:name||'weave-kit/'+slot.id+(group.mode===0?'/archive':''),uid:i,
-   comment:['성격','킨크','NPC'][i],position:world_info_position.outlet,outletName,
+  return [{...structuredClone(newWorldInfoEntryTemplate),world:name||'weave-kit/'+slot.id+(group.mode===0?'/archive':''),uid:group.uid??i,
+   comment:groupLabel(slot.groups,i),position:world_info_position.outlet,outletName,
    constant:group.mode===0,key:group.keys.split(',').map(k=>k.trim()).filter(Boolean),
    content:group.text,order:100,disable:false}];
  });
@@ -217,9 +219,10 @@ async function open(){
  try{state=await load(here.avatar,raw)}catch(err){
   storageError=err.message;state={original:raw,slots:[],bindings:{}};
  }
+ let entrySupport=false;try{const r=await fetch('/api/plugins/weave-kit/restart/status');if(r.ok)entrySupport=(await r.json()).features?.includes('multi-entries')===true}catch{}
  const html=await (await fetch(new URL('editor.html',url))).text();if(ticket!==session||current()?.chat!==here.chat)return;
  const shell=document.createElement('dialog');shell.className='wk-window';shell.innerHTML=html;document.body.append(shell);
- const ui=openEditor(shell,{state,here,save,showNotice,showError,cardFields:raw,storageError,enabled,setEnabled:value=>setOption('enabled',value),noticesEnabled,setNotices:value=>setOption('confirmToast',value),compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),close:()=>shell.close()});flushEditor=ui.flush;
+ const ui=openEditor(shell,{state,here,entrySupport,save,showNotice,showError,cardFields:raw,storageError,enabled,setEnabled:value=>setOption('enabled',value),noticesEnabled,setNotices:value=>setOption('confirmToast',value),compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),close:()=>shell.close()});flushEditor=ui.flush;
  if(storageError)showError(storageError);
  let closing;function dispose(){if(!closing)closing=ui.flush().catch(err=>showError(err.message)).finally(()=>{ui.dispose();shell.remove();if(closeEditor===dispose)closeEditor=null;if(flushEditor===ui.flush)flushEditor=async()=>{}});return closing}
  closeEditor=dispose;shell.addEventListener('close',dispose,{once:true});shell.showModal();

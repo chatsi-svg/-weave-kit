@@ -202,3 +202,18 @@
 #wk .wk-icon-spinner{animation:wk-spin .9s linear infinite}
 @keyframes wk-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#wk .wk-icon-spinner{animation:none}}
+
+#wk #category-controls{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+#wk #category-controls>button{flex:1;min-width:0;padding:14px 6px}
+.wk-window.wk-entries-window{width:min(1100px,calc(100vw - 16px));max-width:calc(100vw - 16px)}
+#wk.wk-entries-expanded{display:flex;flex-direction:column;height:calc(var(--wk-visible,100dvh) - 24px);max-height:calc(var(--wk-visible,100dvh) - 24px);overflow:hidden}
+#wk.wk-entries-expanded>header,#wk.wk-entries-expanded>.toolbar,#wk.wk-entries-expanded>nav,#wk.wk-entries-expanded>footer,#wk.wk-entries-expanded .cardpane{display:none!important}
+#wk.wk-entries-expanded main{display:flex;flex:1;min-height:0;overflow:hidden}
+#wk.wk-entries-expanded .notespane{display:flex!important;flex-direction:column;width:100%;min-height:0}
+#wk.wk-entries-expanded #category-controls{flex:none;justify-content:space-between}
+#wk.wk-entries-expanded #category-controls>button{flex:none;padding:7px 12px}
+#wk.wk-entries-expanded #groups{flex:1;min-height:0;overflow:auto;scrollbar-color:var(--soft) var(--well)}
+#wk.wk-entries-expanded .details textarea{height:32dvh;min-height:200px;resize:vertical}
+#wk.wk-entries-expanded #groups>button{width:100%;padding:14px}
+#wk #targets{display:flex;flex-wrap:wrap;gap:5px}
+@media(max-width:620px){#wk.wk-entries-expanded .details textarea{height:40dvh;min-height:220px}#wk.wk-entries-expanded .group .row{gap:5px}}
