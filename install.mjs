@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import {configureReaders} from './reader-compat.mjs';
 import {configureArchive} from './archive-compat.mjs';
 import path from 'node:path';
-import {fileURLToPath,pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 const src=path.dirname(fileURLToPath(import.meta.url));
 function findServer(start){
  for(let dir=start;;dir=path.dirname(dir)){
@@ -69,7 +69,7 @@ const inExtensionDir=path.dirname(src)===publicExtensions || path.basename(path.
 if(!inExtensionDir&&!process.argv.includes('--plugin-only')){
  const uiPath=path.join(publicExtensions,'weave-kit');
  fs.mkdirSync(uiPath,{recursive:true});
- for(const name of ['manifest.json','index.js','virtual-lore.js','editor.js','editor.html','style.css']){
+ for(const name of ['manifest.json','index.js','editor.js','editor.html','style.css']){
   fs.copyFileSync(path.join(src,name),path.join(uiPath,name));
  }
 }
@@ -92,7 +92,4 @@ else{
 if(script!==fs.readFileSync(file,'utf8')){
  const temp=file+'.weave-kit.tmp';fs.writeFileSync(temp,script,{flag:'wx'});fs.renameSync(temp,file);
 }
-const {configureOutletRecall}=await import(pathToFileURL(path.join(pluginDest,'index.mjs')).href);
-const outletRecall=configureOutletRecall(root);
-console.log(outletRecall.installed?(outletRecall.changed?'예산 관리기: 아웃렛 Jev 연동 적용 완료':'예산 관리기: 아웃렛 Jev 연동 확인 완료'):'예산 관리기: 설치되지 않아 건너뜀');
 console.log('Weave Kit 설치 완료. config.yaml에서 enableServerPlugins: true를 확인한 뒤 서버를 재시작하세요.');

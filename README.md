@@ -61,17 +61,9 @@ ON 상태의 개인 채팅에 슬롯과 아웃렛이 연결되면, 활성화한 
 
 LorebookOrdering처럼 연결 목록과 `/api/worldinfo/get`을 쓰는 확장을 위한 공통 조회 경로를 제공해요. 그 확장의 우선순위·예산 같은 로어북 설정은 위브키트 저장 공간에 따로 저장되고 전체 ZIP 백업에도 포함돼요. 분리 정보 본문은 위브키트에서 편집하세요. 상시·키워드와 아웃렛 설정도 그대로 적용돼요.
 
-0.3.2부터 예산 관리기가 항목을 수집하기 전에 위브키트 분리 정보를 먼저 전달해요. 책별 예산·우선순위를 설정하려면 관리기에 직접 추가하세요.
+0.3.2에서는 예산 관리기가 항목을 수집하기 전에 위브키트 분리 정보를 먼저 전달해요. 책별 예산·우선순위를 설정하려면 관리기에 직접 추가하세요. Jev 선별은 별도예요. 현재 LorebookOrdering의 Jev는 아웃렛 항목을 선별 대상에서 제외하므로, 상시로 바꾸는 것만으로 Jev 선별에 들어가지는 않아요.
 
-### 예산 관리기와 Jev 연결
-
-0.4.0 서버 플러그인은 AmbasaS2의 LorebookOrdering에 아웃렛 Jev 호환 처리를 적용해요. 위브키트의 분리 정보와 일반 아웃렛 로어북을 Jev가 선별하고, 선택한 항목은 원래 아웃렛으로 주입해요. 전역 활성 로어북도 같은 책별 예산과 Jev 설정을 따라요. 상시 항목은 기존처럼 항상 주입되는 항목으로 유지하고, 키워드 항목이 Jev 선별 대상이 돼요.
-
-위브키트와 Weave를 업데이트한 뒤 Weave의 **위브키트 업데이트 · 필요 시 실리 재시작**을 누르세요. 서버 플러그인 갱신·재시작 후 예산 관리기가 새 코드를 읽도록 브라우저가 새로고침돼요. 아래 설치 명령으로도 적용할 수 있어요. 예산 관리기의 Jev 연결을 설정하고 사용을 켜세요. 키워드가 비어 있는 NPC 등도 직접 선별하려면 검토 범위를 **All entries(전체 항목)**로 선택하세요. 검색 후보 모드는 기본 검색에 걸린 항목부터 검사해요. 책의 Jev 제외 설정도 반영돼요.
-
-호환 처리는 설치된 예산 관리기의 `index.js`와 `jevRecall.mjs`에 적용해요. 변경 전 파일은 실리태번의 `.weave-kit-jev-backups/`에 보관하고, 원래 로어북 데이터는 그대로 사용해요. 예산 관리기를 업데이트했다면 브라우저를 새로고침하기 전에 Weave 업데이트 버튼을 다시 눌러 호환 처리를 적용하세요. 지원하는 코드와 구조가 달라지면 원본을 덮어쓰지 않고 호환 확인 오류를 안내해요. WorldInfoInfo의 주입 검증에는 별도 변경을 넣지 않아요.
-
-처음 적용할 때는 **위브키트 확장 업데이트 → 아래 서버 플러그인 설치 명령 실행 → 서버 재시작 → 브라우저 새로고침** 순서로 진행하세요. 기존 슬롯은 그대로 사용할 수 있어요. 예산 관리기의 아웃렛 Jev 호환 처리 외에는 상대 확장 파일에 새 패치를 넣지 않아요. 서버에서 파일을 직접 읽거나, 위브키트가 로드되기 전에 별도로 보관한 조회 함수를 쓰는 확장은 추가 연동이 필요할 수 있어요.
+처음 적용할 때는 **위브키트 확장 업데이트 → 아래 서버 플러그인 설치 명령 실행 → 서버 재시작 → 브라우저 새로고침** 순서로 진행하세요. 기존 슬롯은 그대로 사용할 수 있어요. 상대 확장 파일에 새 패치를 넣지 않아요. 서버에서 파일을 직접 읽거나, 위브키트가 로드되기 전에 별도로 보관한 조회 함수를 쓰는 확장은 추가 연동이 필요할 수 있어요.
 
 ## 씬로그·끼끼의상실에서 파일 만들기
 
@@ -92,7 +84,7 @@ https://github.com/chatsi-svg/-weave-kit.git
 Termux 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/bd05952acbb2dfc9f59bd95ba4ef61fd92cd4077.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1c4a2f0358fc0fea621dcd971fe9e538751e891a.tar.gz
 ```
 
 ### Oracle Cloud · Ubuntu
@@ -100,7 +92,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/bd05952acbb2dfc9f59bd95b
 실리태번을 운영하는 계정으로 SSH에 접속한 직후 실행하세요. Docker 사용 시 서버가 설치된 컨테이너의 셸에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/bd05952acbb2dfc9f59bd95ba4ef61fd92cd4077.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1c4a2f0358fc0fea621dcd971fe9e538751e891a.tar.gz
 ```
 
 ### Windows
@@ -108,7 +100,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/bd05952acbb2dfc9f59bd95b
 PowerShell에서 실행하세요.
 
 ```powershell
-npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/bd05952acbb2dfc9f59bd95ba4ef61fd92cd4077.tar.gz
+npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/1c4a2f0358fc0fea621dcd971fe9e538751e891a.tar.gz
 ```
 
 ### macOS
@@ -116,7 +108,7 @@ npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/bd05952acbb2dfc9f59b
 터미널 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/bd05952acbb2dfc9f59bd95ba4ef61fd92cd4077.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1c4a2f0358fc0fea621dcd971fe9e538751e891a.tar.gz
 ```
 
 ### 서버 업데이트와 연동

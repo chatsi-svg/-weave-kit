@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
-import {execFile,spawn,spawnSync} from 'node:child_process';
+import {execFile,spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import archiver from 'archiver';
@@ -16,86 +16,6 @@ const bootId=randomUUID();
 const execFileAsync=promisify(execFile);
 let updating=false;
 let restartQueued=false;
-let outletRecallStatus={installed:false,ready:false,changed:false};
-
-// The companion currently excludes every outlet at candidate, excerpt and
-// budget stages. Preserve its decision pipeline and the original outlet route.
-export function configureOutletRecall(root){
-    const directories=dir=>fs.existsSync(dir)?fs.readdirSync(dir,{withFileTypes:true})
-        .filter(entry=>entry.isDirectory()||entry.isSymbolicLink()).map(entry=>path.join(dir,entry.name)):[];
-    const parents=[path.join(root,'public/scripts/extensions/third-party'),
-        ...directories(path.join(root,'data')).map(dir=>path.join(dir,'extensions'))];
-    const rules={
-        'jevRecall.mjs':[
-            ['const injectable = entry => !entry.disable && !entry.outletName && Number(entry.position) !== 7 &&',
-             "const injectable = entry => !entry.disable && (Number(entry.position) !== 7 || (typeof entry.outletName === 'string' && entry.outletName.trim().length > 0)) && /* Weave Kit outlet recall v1 */"],
-            ['||entry.disable||entry.outletName||Number(entry.position)===7||entry.STMB_slothSideNote||',
-             '||entry.disable||entry.STMB_slothSideNote|| /* Weave Kit outlet recall v1 */'],
-        ],
-        'index.js':[
-            ['|| entry.ignoreBudget\n                    || entry.outletName || Number(entry.position) === 7) continue;',
-             '|| entry.ignoreBudget) continue; /* Weave Kit outlet recall v1 */'],
-            ['if (!jev.worlds.has(entry.world) || entry.outletName || Number(entry.position) === 7) continue;',
-             'if (!jev.worlds.has(entry.world)) continue; /* Weave Kit outlet recall v1 */'],
-        ],
-    };
-    const seen=new Set(),plan=[];
-    let installed=false;
-    for(const parent of parents)for(const folder of directories(parent)){
-        const dir=fs.realpathSync(folder);
-        if(seen.has(dir))continue;
-        seen.add(dir);
-        const manifest=path.join(dir,'manifest.json');
-        if(!fs.existsSync(manifest))continue;
-        let info;try{info=JSON.parse(fs.readFileSync(manifest,'utf8'))}catch{continue;}
-        if(info.homePage!=='https://github.com/AmbasaS2/SillyTavern-LorebookOrdering')continue;
-        installed=true;
-        for(const [name,replacements] of Object.entries(rules)){
-            const file=path.join(dir,name),original=fs.readFileSync(file,'utf8');
-            let next=original.replaceAll('\r\n','\n');
-            for(const [before,after] of replacements){
-                if(next.includes(after))continue;
-                if(next.split(before).length!==2)throw Error('예산 관리기의 아웃렛 처리 코드가 변경됐어요. 호환 확인이 필요합니다: '+name);
-                next=next.replace(before,()=>after);
-            }
-            if(original.includes('\r\n'))next=next.replaceAll('\n','\r\n');
-            if(next!==original)plan.push({file,name,original,next});
-        }
-    }
-    const staged=[],applied=[];
-    try{
-        for(const item of plan){
-            const backup=path.join(root,'.weave-kit-jev-backups',digest(item.original),item.name);
-            fs.mkdirSync(path.dirname(backup),{recursive:true});
-            if(!fs.existsSync(backup))fs.writeFileSync(backup,item.original,{flag:'wx'});
-            const temp=item.file+'.'+randomUUID()+'.mjs';
-            fs.writeFileSync(temp,item.next,{flag:'wx'});
-            staged.push({...item,temp});
-            const check=spawnSync(process.execPath,['--check',temp],{encoding:'utf8',timeout:10000,windowsHide:true});
-            if(check.status!==0)throw Error('예산 관리기 호환 코드 문법 검사에 실패했어요.');
-        }
-        for(const item of staged){
-            if(fs.readFileSync(item.file,'utf8')!==item.original)throw Error('호환 처리 중 예산 관리기 파일이 변경됐어요. 다시 시도해 주세요.');
-            fs.renameSync(item.temp,item.file);applied.push(item);
-        }
-    }catch(error){
-        for(const item of applied.reverse()){
-            if(fs.readFileSync(item.file,'utf8')===item.next)fs.writeFileSync(item.file,item.original);
-        }
-        throw error;
-    }finally{for(const item of staged)fs.rmSync(item.temp,{force:true});}
-    return {installed,ready:installed,changed:plan.length>0};
-}
-
-function refreshOutletRecall(){
-    let root=path.dirname(pluginFile);
-    while(!fs.existsSync(path.join(root,'public/script.js'))||!fs.existsSync(path.join(root,'server.js'))){
-        const parent=path.dirname(root);if(parent===root)return outletRecallStatus;
-        root=parent;
-    }
-    outletRecallStatus=configureOutletRecall(root);
-    return outletRecallStatus;
-}
 
 function restartMode(){
     if(!process.listenerCount('SIGTERM'))return null;
@@ -141,7 +61,7 @@ process.send('ready');process.disconnect();`;
 function restartStatus(req,res){
     if(req.user?.profile?.admin!==true)return res.sendStatus(403);
     return res.set('Cache-Control','no-store').json({bootId,canRestart:!!restartMode(),restartMode:restartMode(),
-        runningDigest,installedDigest:digest(fs.readFileSync(pluginFile)),features:['virtual-lore','outlet-jev'],outletRecall:outletRecallStatus});
+        runningDigest,installedDigest:digest(fs.readFileSync(pluginFile)),features:['virtual-lore']});
 }
 
 async function restartPluginHost(req,res){
@@ -186,7 +106,7 @@ async function updatePlugin(req,res){
         if(digest(installed)!==runningDigest)return res.json({status:'restart_required',restartRequired:true});
 
         const source=await readOfficialPlugin();
-        if(installed.equals(source))return res.json({status:'current',restartRequired:false,outletRecall:refreshOutletRecall()});
+        if(installed.equals(source))return res.json({status:'current',restartRequired:false});
 
         tempFile=path.join(path.dirname(pluginFile),`.${randomUUID()}.tmp.mjs`);
         fs.writeFileSync(tempFile,source,{flag:'wx',mode:fs.statSync(pluginFile).mode&0o777});
@@ -217,7 +137,6 @@ function read(dir){const f=path.join(dir,'state.json');if(!fs.existsSync(f))retu
 function write(dir,obj){fs.mkdirSync(dir,{recursive:true});const tmp=path.join(dir,randomUUID()+'.tmp');try{fs.writeFileSync(tmp,JSON.stringify(obj));fs.renameSync(tmp,path.join(dir,'state.json'))}finally{fs.rmSync(tmp,{force:true})}}
 function loreMetadata(dir){const file=path.join(dir,'lore-settings.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{}}
 export function init(router){
-    try{refreshOutletRecall()}catch(error){outletRecallStatus={installed:true,ready:false,changed:false,error:error.message};console.error('[Weave Kit] Outlet recall compatibility failed',error)}
     router.post('/update',updatePlugin);
     router.get('/restart/status',restartStatus);
     router.post('/restart',restartPluginHost);
