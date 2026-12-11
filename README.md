@@ -80,7 +80,7 @@ https://github.com/chatsi-svg/-weave-kit.git
 Termux 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/1113c11d33e8a664162e12edb6f9216b459825cb.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1c4a2f0358fc0fea621dcd971fe9e538751e891a.tar.gz
 ```
 
 ### Oracle Cloud · Ubuntu
@@ -88,7 +88,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/1113c11d33e8a664162e12ed
 실리태번을 운영하는 계정으로 SSH에 접속한 직후 실행하세요. Docker 사용 시 서버가 설치된 컨테이너의 셸에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/1113c11d33e8a664162e12edb6f9216b459825cb.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1c4a2f0358fc0fea621dcd971fe9e538751e891a.tar.gz
 ```
 
 ### Windows
@@ -96,7 +96,7 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/1113c11d33e8a664162e12ed
 PowerShell에서 실행하세요.
 
 ```powershell
-npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/1113c11d33e8a664162e12edb6f9216b459825cb.tar.gz
+npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/1c4a2f0358fc0fea621dcd971fe9e538751e891a.tar.gz
 ```
 
 ### macOS
@@ -104,7 +104,7 @@ npx.cmd -y https://github.com/chatsi-svg/-weave-kit/archive/1113c11d33e8a664162e
 터미널 앱에서 실행하세요.
 
 ```sh
-npx -y https://github.com/chatsi-svg/-weave-kit/archive/1113c11d33e8a664162e12edb6f9216b459825cb.tar.gz
+npx -y https://github.com/chatsi-svg/-weave-kit/archive/1c4a2f0358fc0fea621dcd971fe9e538751e891a.tar.gz
 ```
 
 ### 서버 업데이트와 연동
@@ -113,7 +113,9 @@ npx -y https://github.com/chatsi-svg/-weave-kit/archive/1113c11d33e8a664162e12ed
 
 위브 확장 탭의 **위브키트 업데이트**를 누르면, 이미 설치된 위브키트 서버 플러그인이 공식 GitHub 저장소의 `main`에서 파일을 받아 체크섬과 문법을 확인한 뒤 교체해요. 실리태번 본체나 다른 확장의 연동 파일을 갱신할 때는 아래 설치기를 사용하세요.
 
-실리태번이 종료되면 다시 켜지도록 설정된 환경에서 `WEAVE_KIT_AUTO_RESTART=1`을 실리태번 프로세스의 환경 변수로 설정하고 한 번 재시작하세요. 위브 탭에 **위브키트 업데이트 + 실리 재시작** 버튼이 나타나요. 새 서버 플러그인을 내려받았을 때만 현재 접속한 실리 인스턴스를 재시작합니다.
+Weave 0.2.4부터 기본 **위브키트 업데이트 · 필요 시 실리 재시작** 버튼에서 새 플러그인 다운로드와 재시작을 함께 진행해요. PM2와 직접 실행 환경의 재시작 방식을 자동으로 판별하고, 재시작한 서버의 실행 코드가 설치 파일과 같은지 확인해요. 확인되지 않으면 적용 완료로 안내하지 않아요.
+
+구형 재시작 코드에서 전환하는 첫 한 번은 플러그인을 받은 뒤 서버를 직접 재시작하세요. 이후에는 업데이트 버튼에서 처리해요. 자동 재실행을 확인할 수 없는 구형 컨테이너·서비스는 직접 재시작이 필요할 수 있어요. 재실행 관리가 설정된 환경에서는 기존 `WEAVE_KIT_AUTO_RESTART=1`도 계속 사용할 수 있어요.
 
 신규 사용자와 기존 사용자 모두 위 설치 명령을 다시 실행할 수 있어요. 설치기는 기존 서버 플러그인과 지원되는 연동을 확인해 이미 동일하게 적용된 항목은 그대로 두고 안내하며, 필요한 항목만 설치 또는 갱신해요. 설치되지 않은 씬로그·끼끼의상실은 건너뜁니다. 지원되지 않는 소스 변경이 발견되면 임의로 덮어쓰지 않고 오류를 표시합니다. 아카이브 로어는 정식 연동을 사용하며 옛 패치만 정리하고 필요한 경우 별도 업데이트를 안내해요.
 
