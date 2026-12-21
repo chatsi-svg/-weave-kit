@@ -171,14 +171,21 @@ function openPatchSettings(){
  const box=el('div');box.className='wk-patch-panel';
  const status=el('p');status.className='wk-patch-status';status.textContent='본체 패치 상태를 확인하는 중…';
  const message=el('p');message.className='wk-patch-message';message.hidden=true;
+ const pluginCard=el('div');pluginCard.className='wk-patch-card';
+ const pluginRow=el('div');pluginRow.className='wk-patch-actions';
+ const updateBtn=el('button');updateBtn.type='button';updateBtn.textContent='서버 플러그인 업데이트';updateBtn.disabled=true;
+ const restartBtn=el('button');restartBtn.type='button';restartBtn.textContent='서버 재시작';restartBtn.hidden=true;
+ const pluginDesc=el('small');pluginDesc.textContent='위브키트 서버 플러그인을 최신 버전으로 받습니다. 업데이트 후 서버 재시작이 필요합니다.';
+ pluginRow.append(updateBtn,restartBtn);pluginCard.append(pluginRow,pluginDesc);box.append(pluginCard);
+ function showMsg(text,tone='ok'){message.textContent=text;message.dataset.tone=tone;message.hidden=false}
  function card(label,desc,run){
   const wrap=el('div');wrap.className='wk-patch-card';
   const b=el('button');b.type='button';b.textContent=label;b.disabled=true;
   const p=el('small');p.textContent=desc;
   b.onclick=async()=>{
    setBusy(true);message.hidden=true;
-   try{const next=await run();sync(next);message.textContent=next.patched?'본체 패치를 복구했습니다. 브라우저를 새로고침해 주세요.':'본체 패치를 임시 해제했습니다. 이제 실리태번을 업데이트할 수 있어요.';message.dataset.tone='ok';message.hidden=false}
-   catch(err){message.textContent=err.message;message.dataset.tone='error';message.hidden=false}
+   try{const next=await run();syncPatch(next);showMsg(next.patched?'본체 패치를 복구했습니다. 브라우저를 새로고침해 주세요.':'본체 패치를 임시 해제했습니다. 이제 실리태번을 업데이트할 수 있어요.')}
+   catch(err){showMsg(err.message,'error')}
    finally{setBusy(false)}
   };
   wrap.append(b,p);box.append(wrap);return b;
@@ -186,21 +193,52 @@ function openPatchSettings(){
  const removeBtn=card('업데이트 준비 (패치 임시 해제)','실리태번 본체 업데이트(git pull) 전에 누르세요. 본체 파일의 위브키트 패치만 잠시 제거하며 저장된 슬롯·캐시트 데이터는 지워지지 않습니다.',()=>api.patchRemove());
  const applyBtn=card('본체 패치 복구 (다시 적용)','실리태번 업데이트를 마친 뒤 누르세요. 본체 파일에 위브키트 연동을 다시 적용합니다. 복구 후 브라우저를 새로고침해 주세요.',()=>api.patchApply());
  box.prepend(status);box.append(message);
- let busy=false,lastStatus=null;
- function setBusy(v){busy=v;sync(lastStatus)}
- function sync(s){
-  lastStatus=s;
+ let busy=false,lastPatch=null,lastPlugin=null;
+ function syncPlugin(p){
+  lastPlugin=p;
+  if(!p){updateBtn.disabled=true;restartBtn.hidden=true;return}
+  const needRestart=Boolean(p.runningDigest&&p.installedDigest&&p.runningDigest!==p.installedDigest);
+  updateBtn.disabled=busy||needRestart;
+  restartBtn.hidden=!needRestart;
+  restartBtn.disabled=busy||!p.canRestart;
+  if(needRestart&&!p.canRestart)pluginDesc.textContent='플러그인 업데이트가 반영되려면 서버를 직접 재시작해 주세요.';
+  else if(needRestart)pluginDesc.textContent='새 플러그인이 적용 대기 중입니다. 서버 재시작을 누르면 바로 반영됩니다.';
+  else pluginDesc.textContent='위브키트 서버 플러그인을 최신 버전으로 받습니다. 업데이트 후 서버 재시작이 필요합니다.';
+ }
+ function syncPatch(s){
+  lastPatch=s;
   if(!s){status.textContent='본체 패치 상태를 확인하는 중…';removeBtn.disabled=applyBtn.disabled=true;return}
   status.textContent=s.fullyPatched?'현재 상태: 본체 패치 적용됨 (정상 동작)':s.patched?'현재 상태: 본체 패치 일부만 적용됨':'현재 상태: 패치 해제됨 (실리태번 업데이트 가능)';
   removeBtn.disabled=busy||!s.patched;
   applyBtn.disabled=busy||s.fullyPatched;
  }
+ function setBusy(v){busy=v;syncPatch(lastPatch);syncPlugin(lastPlugin)}
+ updateBtn.onclick=async()=>{
+  setBusy(true);message.hidden=true;
+  try{
+   const res=await api.pluginUpdate();
+   const latest=await api.pluginStatus().catch(()=>lastPlugin);
+   syncPlugin(latest);
+   if(res.status==='current')showMsg('서버 플러그인이 이미 최신 버전입니다.');
+   else showMsg(latest?.canRestart?'서버 플러그인을 업데이트했습니다. [서버 재시작]을 눌러 반영해 주세요.':'서버 플러그인을 업데이트했습니다. 서버를 직접 재시작해 주세요.');
+  }catch(err){showMsg(err.message,'error')}
+  finally{setBusy(false)}
+ };
+ restartBtn.onclick=async()=>{
+  setBusy(true);message.hidden=true;
+  try{
+   const res=await api.pluginRestart();
+   showMsg(res.status==='restarting'?'서버를 재시작하는 중입니다. 잠시 후 페이지를 새로고침해 주세요.':'서버가 이미 최신 플러그인으로 실행 중입니다.');
+  }catch(err){showMsg(err.message,'error')}
+  finally{setBusy(false)}
+ };
  cancel.hidden=true;ok.textContent='닫기';
- d.querySelector('h3').textContent='위브키트 본체 패치 관리';
+ d.querySelector('h3').textContent='위브키트 설정 · 패치 관리';
  q('#detail').replaceChildren(box);d.returnValue='';
  d.onclose=()=>{cancel.hidden=false;ok.textContent='확인'};
  d.showModal();
- api.patchStatus().then(sync).catch(err=>{status.textContent='패치 상태를 불러오지 못했습니다.';message.textContent=err.message;message.dataset.tone='error';message.hidden=false});
+ api.pluginStatus().then(syncPlugin).catch(()=>{updateBtn.disabled=false});
+ api.patchStatus().then(syncPatch).catch(err=>{status.textContent='패치 상태를 불러오지 못했습니다.';showMsg(err.message,'error')});
 }
 function manage(a){if(a==='새 슬롯'){
  let n=slots.length+1;while(slots.some(s=>s.title==='슬롯 '+n))n++;

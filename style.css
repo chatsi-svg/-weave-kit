@@ -230,6 +230,8 @@
 #wk .wk-patch-panel{display:grid;gap:10px}
 #wk .wk-patch-status{margin:0;font-weight:600}
 #wk .wk-patch-card{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--well)}
+#wk .wk-patch-actions{display:flex;gap:6px}
+#wk .wk-patch-actions button{flex:1}
 #wk .wk-patch-card button{width:100%;padding:8px 10px;font-weight:600}
 #wk .wk-patch-card button:disabled{opacity:.45;cursor:not-allowed}
 #wk .wk-patch-card small{line-height:1.45}
