@@ -33,6 +33,12 @@ export function configureReaders(root,remove=false){
    :info.homePage==='https://github.com/bongbong11/CHAT_CLOSET'?[['host.js',closet]]:[];
   if(!files.length)continue;
   detected.add(info.homePage);
+  // CHAT_CLOSET now reads Weave Kit slots itself. Keep its native adapter intact.
+  if(info.homePage==='https://github.com/bongbong11/CHAT_CLOSET'){
+   const host=fs.readFileSync(path.join(dir,'host.js'),'utf8');
+   const native=['async function weaveKitSource(ch){','globalThis.weaveKitReaderSource?.(ch)','const kit=await weaveKitSource(ch);',"const kit=kind==='character'?await weaveKitSource("].every(part=>host.includes(part));
+   if(native){console.log(info.display_name+': 자체 위브키트 연동 사용');continue;}
+  }
   const plan=[];
   for(const [name,rules] of files){
    const file=path.join(dir,name),original=fs.readFileSync(file,'utf8');
