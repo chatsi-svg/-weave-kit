@@ -24,7 +24,7 @@
  #wk header,#wk footer,#wk nav,#wk .toolbar{flex:none}
  #wk textarea,#wk select,#wk input:not([type=checkbox]){font-size:16px}
 }
-@media(max-width:620px) and (max-height:480px){#wk:not([hidden]){overflow:auto}#wk main{overflow:visible;flex:none}}#wk [data-act=backup]{display:inline-grid;place-items:center;width:34px;height:32px;padding:0} #wk [data-act=backup] svg{width:19px;height:19px;stroke-width:2.2}#wk #slotmenu{position:relative;margin-left:auto}
+@media(max-width:620px) and (max-height:480px){#wk:not([hidden]){overflow:auto}#wk main{overflow:visible;flex:none}}#wk [data-act=backup],#wk [data-act=settings]{display:inline-grid;place-items:center;width:34px;height:32px;padding:0} #wk [data-act=backup] svg,#wk [data-act=settings] svg{width:19px;height:19px;stroke-width:2.2}#wk #slotmenu{position:relative;margin-left:auto}
 #wk #slotmenu summary{cursor:pointer;list-style:none;padding:6px;color:var(--ink)}
 #wk #slotmenu #tools{position:absolute;right:0;top:100%;z-index:4;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px;width:122px;display:grid}
 #wk #slotmenu:not([open]) #tools{display:none}
@@ -130,7 +130,7 @@
  #wk header button,#wk #type-control summary{min-height:32px}
  #wk header button{flex:none;padding:3px 5px}
  #wk header [data-act=enable],#wk header [data-act=confirm-toast]{font-size:clamp(11px,.9em,14px);gap:3px}
- #wk header [data-act=close],#wk header [data-act=backup]{display:grid;place-items:center;width:32px;padding:0}
+ #wk header [data-act=close],#wk header [data-act=backup],#wk header [data-act=settings]{display:grid;place-items:center;width:32px;padding:0}
 }
 @media(max-width:440px){
  #wk header .brand{display:none}
@@ -227,3 +227,11 @@
  .wk-window #wk.wk-sheet-expanded,.wk-window #wk.wk-entries-expanded{height:min(720px,82dvh);max-height:min(720px,82dvh)}
  #wk.wk-entries-expanded .details textarea{max-height:min(520px,52dvh)}
 }
+#wk .wk-patch-panel{display:grid;gap:10px}
+#wk .wk-patch-status{margin:0;font-weight:600}
+#wk .wk-patch-card{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--well)}
+#wk .wk-patch-card button{width:100%;padding:8px 10px;font-weight:600}
+#wk .wk-patch-card button:disabled{opacity:.45;cursor:not-allowed}
+#wk .wk-patch-card small{line-height:1.45}
+#wk .wk-patch-message{margin:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:.9em;line-height:1.4}
+#wk .wk-patch-message[data-tone=error]{border-color:#d96b6b;color:#f3a5a5}

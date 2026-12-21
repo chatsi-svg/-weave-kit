@@ -9,6 +9,7 @@ const iconPaths={
  import:'M14 2H5v7m0 8v5h15V8l-6-6v6h6M2 13h11m-4-4 4 4-4 4',
  expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
  basket:'M3 10h18l-2 10H5zM7 10l4-7m6 7-4-7m-4 11v3m6-3v3',
+ settings:'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-1.5a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z',
  spinner:'M21 12a9 9 0 1 1-9-9',
 };
 export function makeIcon(name){
@@ -165,6 +166,42 @@ translate.onclick=()=>{
 };
 function btn(host,label,title,action,cls=''){const b=el('button');b.textContent=label;b.title=title;b.setAttribute('aria-label',title);b.className=cls;b.onclick=action;host.append(b);return b}
 function modal(title,node,commit){const d=q('dialog');d.querySelector('h3').textContent=title;q('#detail').replaceChildren(node);d.returnValue='';d.onclose=()=>{if(d.returnValue==='ok'&&commit){commit();render();saved()}};d.showModal()}
+function openPatchSettings(){
+ const d=q('dialog'),cancel=d.querySelector('button[value=cancel]'),ok=d.querySelector('button[value=ok]');
+ const box=el('div');box.className='wk-patch-panel';
+ const status=el('p');status.className='wk-patch-status';status.textContent='본체 패치 상태를 확인하는 중…';
+ const message=el('p');message.className='wk-patch-message';message.hidden=true;
+ function card(label,desc,run){
+  const wrap=el('div');wrap.className='wk-patch-card';
+  const b=el('button');b.type='button';b.textContent=label;b.disabled=true;
+  const p=el('small');p.textContent=desc;
+  b.onclick=async()=>{
+   setBusy(true);message.hidden=true;
+   try{const next=await run();sync(next);message.textContent=next.patched?'본체 패치를 복구했습니다. 브라우저를 새로고침해 주세요.':'본체 패치를 임시 해제했습니다. 이제 실리태번을 업데이트할 수 있어요.';message.dataset.tone='ok';message.hidden=false}
+   catch(err){message.textContent=err.message;message.dataset.tone='error';message.hidden=false}
+   finally{setBusy(false)}
+  };
+  wrap.append(b,p);box.append(wrap);return b;
+ }
+ const removeBtn=card('업데이트 준비 (패치 임시 해제)','실리태번 본체 업데이트(git pull) 전에 누르세요. 본체 파일의 위브키트 패치만 잠시 제거하며 저장된 슬롯·캐시트 데이터는 지워지지 않습니다.',()=>api.patchRemove());
+ const applyBtn=card('본체 패치 복구 (다시 적용)','실리태번 업데이트를 마친 뒤 누르세요. 본체 파일에 위브키트 연동을 다시 적용합니다. 복구 후 브라우저를 새로고침해 주세요.',()=>api.patchApply());
+ box.prepend(status);box.append(message);
+ let busy=false,lastStatus=null;
+ function setBusy(v){busy=v;sync(lastStatus)}
+ function sync(s){
+  lastStatus=s;
+  if(!s){status.textContent='본체 패치 상태를 확인하는 중…';removeBtn.disabled=applyBtn.disabled=true;return}
+  status.textContent=s.fullyPatched?'현재 상태: 본체 패치 적용됨 (정상 동작)':s.patched?'현재 상태: 본체 패치 일부만 적용됨':'현재 상태: 패치 해제됨 (실리태번 업데이트 가능)';
+  removeBtn.disabled=busy||!s.patched;
+  applyBtn.disabled=busy||s.fullyPatched;
+ }
+ cancel.hidden=true;ok.textContent='닫기';
+ d.querySelector('h3').textContent='위브키트 본체 패치 관리';
+ q('#detail').replaceChildren(box);d.returnValue='';
+ d.onclose=()=>{cancel.hidden=false;ok.textContent='확인'};
+ d.showModal();
+ api.patchStatus().then(sync).catch(err=>{status.textContent='패치 상태를 불러오지 못했습니다.';message.textContent=err.message;message.dataset.tone='error';message.hidden=false});
+}
 function manage(a){if(a==='새 슬롯'){
  let n=slots.length+1;while(slots.some(s=>s.title==='슬롯 '+n))n++;
  slots.push(fresh('슬롯 '+n));index=slots.length-1;render();saved();flush().catch(e=>api.showError(e.message));return
@@ -255,6 +292,7 @@ function setExpanded(on){
 }
 root.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeCategory!==null&&!q('dialog').open){e.preventDefault();e.stopPropagation();activeCategory=null;render();return}if(e.key==='Escape'&&root.classList.contains('wk-sheet-expanded')&&!q('dialog').open){e.preventDefault();e.stopPropagation();setExpanded(false)}},{capture:true});
 q('[data-act=backup]').onclick=async()=>{try{await flush();const blob=await api.backup(),link=el('a');link.href=URL.createObjectURL(blob);link.download='weave-kit-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)}catch(e){api.showError(e.message)}};
+q('[data-act=settings]').onclick=openPatchSettings;
 const sheet=q('#sheet'),tray=q('#transfer'),undoLine=q('#undo-line');
 let range=null,lastMove=null,selectionTimer=null,selecting=false,transferPressed=false,pressedRange=null;
 const normalizeLines=text=>String(text??'').replace(/\r\n?/g,'\n');

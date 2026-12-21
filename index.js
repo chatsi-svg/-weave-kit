@@ -40,6 +40,14 @@ function matchingOutlets(type=generationType){
  }
  return matches;
 }
+async function patchRequest(route,method='GET'){
+ const r=await fetch('/api/plugins/weave-kit/'+route,{method,headers:method==='GET'?{}:ctx().getRequestHeaders()});
+ if(r.status===403)throw Error('관리자 계정에서만 사용할 수 있어요.');
+ if(r.status===404)throw Error('서버 플러그인을 업데이트한 뒤 서버를 재시작해 주세요.');
+ const body=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(body.error||'요청 실패 ('+r.status+')');
+ return body;
+}
 async function request(route,data,blob=false){const r=await fetch('/api/plugins/weave-kit/'+route,{method:'POST',headers:ctx().getRequestHeaders(),body:JSON.stringify(data)});if(!r.ok)throw Error(r.status===409?'저장 충돌 · 다른 기기에서 변경했습니다. 다시 불러오세요.':'저장 플러그인 요청 실패 ('+r.status+')');return blob?r.blob():r.json()}
 async function load(avatar,original){
  const existing=reads.get(avatar);
@@ -222,7 +230,7 @@ async function open(){
  let entrySupport=false;try{const r=await fetch('/api/plugins/weave-kit/restart/status');if(r.ok)entrySupport=(await r.json()).features?.includes('multi-entries')===true}catch{}
  const html=await (await fetch(new URL('editor.html',url))).text();if(ticket!==session||current()?.chat!==here.chat)return;
  const shell=document.createElement('dialog');shell.className='wk-window';shell.innerHTML=html;document.body.append(shell);
- const ui=openEditor(shell,{state,here,entrySupport,save,showNotice,showError,cardFields:raw,storageError,enabled,setEnabled:value=>setOption('enabled',value),noticesEnabled,setNotices:value=>setOption('confirmToast',value),compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),close:()=>shell.close()});flushEditor=ui.flush;
+ const ui=openEditor(shell,{state,here,entrySupport,save,showNotice,showError,cardFields:raw,storageError,enabled,setEnabled:value=>setOption('enabled',value),noticesEnabled,setNotices:value=>setOption('confirmToast',value),compatible:()=>matchingOutlets().size>0,library:()=>request('library',{}),backup:()=>request('backup',{},true),patchStatus:()=>patchRequest('patch/status','GET'),patchRemove:()=>patchRequest('patch/remove','POST'),patchApply:()=>patchRequest('patch/apply','POST'),close:()=>shell.close()});flushEditor=ui.flush;
  if(storageError)showError(storageError);
  let closing;function dispose(){if(!closing)closing=ui.flush().catch(err=>showError(err.message)).finally(()=>{ui.dispose();shell.remove();if(closeEditor===dispose)closeEditor=null;if(flushEditor===ui.flush)flushEditor=async()=>{}});return closing}
  closeEditor=dispose;shell.addEventListener('close',dispose,{once:true});shell.showModal();

@@ -5,12 +5,14 @@ import {execFile,spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {promisify} from 'node:util';
 import archiver from 'archiver';
+import {applyCorePatch, getPatchStatus, removeCorePatch} from './core-patch.mjs';
 
 export const info={id:'weave-kit',name:'Weave Kit',description:'Per-user character sheet and outlet storage'};
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const officialSource='https://api.github.com/repos/chatsi-svg/-weave-kit/contents/plugins/weave-kit/index.mjs?ref=main';
 const maxAssetSize=256*1024;
 const pluginFile=fileURLToPath(import.meta.url);
+const stRoot=path.resolve(path.dirname(pluginFile),'..','..');
 const runningDigest=digest(fs.readFileSync(pluginFile));
 const bootId=randomUUID();
 const execFileAsync=promisify(execFile);
@@ -136,10 +138,35 @@ function validSlots(slots){
 function read(dir){const f=path.join(dir,'state.json');if(!fs.existsSync(f))return null;const obj=JSON.parse(fs.readFileSync(f,'utf8'));if(obj.version!==1||!fields(obj.original)||!validSlots(obj.slots)||!obj.bindings)throw Error('저장 형식 확인 필요');return obj}
 function write(dir,obj){fs.mkdirSync(dir,{recursive:true});const tmp=path.join(dir,randomUUID()+'.tmp');try{fs.writeFileSync(tmp,JSON.stringify(obj));fs.renameSync(tmp,path.join(dir,'state.json'))}finally{fs.rmSync(tmp,{force:true})}}
 function loreMetadata(dir){const file=path.join(dir,'lore-settings.json');return fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{}}
+function patchStatusHandler(req,res){
+    if(req.user?.profile?.admin!==true)return res.sendStatus(403);
+    try{return res.set('Cache-Control','no-store').json(getPatchStatus(stRoot))}
+    catch(error){return res.status(500).json({error:error.message})}
+}
+
+function patchRemoveHandler(req,res){
+    if(req.user?.profile?.admin!==true)return res.sendStatus(403);
+    try{
+        const result=removeCorePatch(stRoot);
+        return res.json({ok:true,result,...getPatchStatus(stRoot)});
+    }catch(error){return res.status(409).json({error:error.message})}
+}
+
+function patchApplyHandler(req,res){
+    if(req.user?.profile?.admin!==true)return res.sendStatus(403);
+    try{
+        const result=applyCorePatch(stRoot);
+        return res.json({ok:true,result,...getPatchStatus(stRoot)});
+    }catch(error){return res.status(409).json({error:error.message})}
+}
+
 export function init(router){
     router.post('/update',updatePlugin);
     router.get('/restart/status',restartStatus);
     router.post('/restart',restartPluginHost);
+    router.get('/patch/status',patchStatusHandler);
+    router.post('/patch/remove',patchRemoveHandler);
+    router.post('/patch/apply',patchApplyHandler);
     router.post('/library',(req,res)=>{const base=path.join(req.user.directories.root,'weave-kit');
         const states=fs.existsSync(base)?fs.readdirSync(base).filter(id=>/^[a-f0-9]{64}$/.test(id)).map(id=>read(path.join(base,id))).filter(Boolean):[];
         res.json(states.map(({avatar,slots})=>({avatar,slots})))});
